@@ -337,6 +337,7 @@ Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one 
 
 | Check | Result |
 |---|---|
+| **GitHub Actions pipeline**, 10 Dec, [first run](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/runs/48412945782) (push to `main`) | verify passed; regression against the published image `ghcr.io/rajaram-kannuri/tideway-app:latest`, started as a service container in fixed-rate mode: 545 expected outcomes, 527 passed, 18 known defects failing as documented, **0 unexpected, 0 flaky**; 1.2 min; evidence scan clean (52 files) |
 | `npm test` (all projects), 10 Dec, against Tideway's Docker image (fixed rates), started as the GitHub pipeline starts it | 545 expected outcomes: 527 passed, 18 known defects failing as documented; **0 unexpected, 0 flaky**; 36.9 s. The image was built natively for Apple silicon from the product's source at the commit that was then published |
 | `npm test` (all projects), 9 Dec | 543 expected outcomes: 524 passed, 19 known defects failing as documented; **0 unexpected, 0 flaky**; 39.8 s |
 | The five newest files (HTTP protocol, auth and access, documented errors, races, browser resilience), `--repeat-each=3` | 235 expected outcomes, **0 unexpected, 0 flaky** |
@@ -351,7 +352,7 @@ Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one 
 
 **Not run**
 
-- **The GitLab and GitHub pipelines.** No remote repository or hosted Tideway was available. Both files parse, and every command they run passes locally, but not on Linux: running the CI image in Docker was not permitted in this session. GitLab documents variable expansion in `image:`; it does not for `artifacts:reports`, so the JUnit path is the pattern `**/junit.xml`.
+- **The GitLab pipeline.** No GitLab runner is connected. The file parses and every command it runs passes locally, and it does not yet start the published image (GitHub does). The GitHub pipeline's `smoke`, `stability` and `planted-defects` jobs have not run yet either: they start on a pull request, the nightly schedule and a manual run. GitLab documents variable expansion in `image:`; it does not for `artifacts:reports`, so the JUnit path is the pattern `**/junit.xml`.
 - **The `smoke` project**: no single-file HTML build was supplied.
 - **Planted-defect runs** against planted instances.
 - **Browsers other than Chromium**, and any deployed environment.
