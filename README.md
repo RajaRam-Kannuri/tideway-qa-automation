@@ -1,32 +1,85 @@
-# tideway-qa
+<div align="center">
 
-Black-box test automation for **Tideway**, a cross-border money transfer product, built with Playwright and TypeScript.
+# Tideway QA
 
-- **Black-box.** The framework knows Tideway only through three things: a base URL, the OpenAPI contract that URL publishes, and the documented sandbox controls (`/v1/test-data/*`). It never imports, builds or starts product code, and lint rejects any import that tries.
-- **Standard Playwright layout.** Framework code is in `src/`, tests are in `tests/`, Playwright's output is in `test-results/`, and reports are in `reports/`. Each folder in `src/` has one job, listed below.
-- **Rules for people and AI agents** are in [AGENTS.md](AGENTS.md). The design and the reasons for it are in [Design](#design) below.
-- **Two documents sit beside this README:** [docs/defects.md](docs/defects.md), every product defect found, with request and response evidence; and [docs/risk-coverage-matrix.md](docs/risk-coverage-matrix.md), every product risk mapped to the test that checks it.
+**Black-box test automation for a cross-border money transfer product.**
+Playwright and TypeScript. Every amount is checked against an independent calculation, and no retries hide a red result.
 
-## Run it
+[![CI](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/workflows/ci.yml)
+[![Live dashboard](https://img.shields.io/badge/results-live%20dashboard-0a7cff)](https://rajaram-kannuri.github.io/tideway-qa-automation/)
+[![Playwright](https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
+[![Flaky tests](https://img.shields.io/badge/flaky-0-brightgreen)](#status)
 
-Start Tideway the way your team does, in fixed-rate mode. The framework never starts it. Then:
+**[Live results dashboard](https://rajaram-kannuri.github.io/tideway-qa-automation/)** · [Full Playwright report, with videos](https://rajaram-kannuri.github.io/tideway-qa-automation/report/) · [Defects found](docs/defects.md) · [Risk → test matrix](docs/risk-coverage-matrix.md)
+
+</div>
+
+## At a glance
+
+| **553** checks per run | **29 / 29** API operations exercised | **20** product defects found | **0** flaky | **~70 s** full run in CI |
+|:---:|:---:|:---:|:---:|:---:|
+| unit 157 · api 341 · browser 54 · setup 1 | every documented endpoint, checked against the contract | 5 rated blocker (money or fraud), with evidence | no retries; stability is measured with `--repeat-each` | on GitHub Actions, against Tideway's Docker image |
+
+## See it run
+
+A real browser test from CI: send 100.00 USD to the Philippines, then check that the page, the receipt and the balance (1,000.00 → 899.50 USD) agree. Each step is asserted against amounts this framework calculates itself, never against what the product says.
+
+<p align="center"><img src=".github/assets/e2e-send-money.gif" alt="A recorded browser test: the customer enters 100 USD, picks a recipient, sees the transfer on its way, and the balance drops by 100.50 USD" width="800"></p>
+
+Every run publishes a **[dashboard](https://rajaram-kannuri.github.io/tideway-qa-automation/)**. It shows the verdict, the trend over the last 60 runs, each project, every known defect and whether it still reproduces, and the slowest tests. From there you can open the full report, with a video of every browser test.
+
+<p align="center"><a href="https://rajaram-kannuri.github.io/tideway-qa-automation/"><img src=".github/assets/dashboard.png" alt="The results dashboard: Run PASSED, 553 expected outcomes, 535 passed, 18 known defects, 0 unexpected, 0 flaky" width="800"></a></p>
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph QA["tideway-qa (this repository)"]
+        T["tests/<br/>api · e2e · unit"] --> F["fixtures<br/>fresh funded account per test"]
+        F --> S["services and page objects"]
+        O["independent oracle<br/>(TypeScript BigInt + Python decimal)"] -.expected amounts.-> T
+    end
+    S -- "HTTP + browser only" --> P["Tideway<br/>BASE_URL"]
+    P -- "publishes" --> C["OpenAPI contract"]
+    C -- "every response validated" --> F
+    QA -- "push to main" --> CI["GitHub Actions<br/>verify → regression"]
+    CI --> R["redact + secret scan"] --> D["GitHub Pages<br/>dashboard · report · videos"]
+```
+
+## What makes it different
+
+- 🔒 **Black-box.** The framework knows Tideway through only three things: a base URL, the OpenAPI contract that URL publishes, and the documented sandbox controls (`/v1/test-data/*`). It never imports, builds or starts product code, and lint rejects any import that tries.
+- 🧮 **An independent money oracle.** Expected fees, FX conversions and ledger postings are calculated twice, in TypeScript with BigInt and in Python with `decimal`, and never read back from the product.
+- 🐞 **Known defects stay visible, and narrowly scoped.** `knownDefect('TW-003', …)` wraps the single assertion that reproduces a defect. If the defect stops reproducing, the run goes red until someone confirms the fix.
+- 🛡️ **Secrets never reach an artifact.** Card numbers, tokens and webhook secrets are redacted as evidence is recorded and again after the run, then a scan gates every upload. Videos are safe too, because payment fields are blurred inside the page while it records.
+- 🎯 **Planted defects prove the tests can fail.** Each test must fail for the right reason against a deliberately broken instance.
+- 🤖 **AI agents with guard-rails.** [`.claude/`](.claude/) adds slash commands, such as `/plan-tests`, `/generate-tests`, `/heal-tests` and `/audit-pr`, plus hooks that block sleeps, skips, retries and any access to the product's source.
+- 📐 **Standard Playwright layout.** Framework code is in `src/` and tests in `tests/`. Rules for people and agents are in [AGENTS.md](AGENTS.md), and the reasons behind them in [Design](#design).
+
+## Quick start
 
 ```sh
-npm run setup                                   # npm ci + the browser named by BROWSER (default chromium)
-cp .env.example .env                            # then set BASE_URL, CONTRACT_URL and WEBHOOK_SECRET there
-npm test                                        # everything
-npm run verify                                  # typecheck, lint and unit tests (no product needed)
+npm run setup                 # dependencies + browser
+cp .env.example .env          # set BASE_URL, CONTRACT_URL, WEBHOOK_SECRET
+npm run verify                # typecheck, lint, unit tests: no product needed
+npm test                      # everything, against a Tideway started in fixed-rate mode
+npm run report                # open the HTML report
 ```
+
+## All commands
+
+Start Tideway the way your team does, in fixed-rate mode. The framework never starts it.
 
 | Command | What it runs | Needs Tideway |
 |---|---|---|
 | `npm run setup` | `npm ci`, then the browser named by `BROWSER` (default `chromium`) | no |
 | `npm run verify` | typecheck, lint (including the folder rules), then the `unit` project | no |
-| `npm run test:unit` | `tests/unit` (148): the expected-value calculators against hand-worked and Python-computed tables (71), and the framework's own tests in `tests/unit/framework` (77). Needs no settings at all | no |
+| `npm run test:unit` | `tests/unit` (157): the expected-value calculators against hand-worked and Python-computed tables (71), and the framework's own tests in `tests/unit/framework` (86). Needs no settings at all | no |
 | `npm run test:api` | the setup check, then `tests/api` (341), including the contract tests | yes |
-| `npm run test:e2e` | the setup check, then the browser journeys in `tests/e2e` (53) | yes |
+| `npm run test:e2e` | the setup check, then the browser journeys in `tests/e2e` (54) | yes |
 | `npm run test:smoke` | every test tagged `@smoke`: one fast path per area | yes |
-| `npm test` | every project (543 tests, setup check included) | yes |
+| `npm test` | every project (553 tests, setup check included) | yes |
 | `npm run test:stability` | api + e2e, every test `REPEAT_EACH` times (default 5), no retries: any flaky test fails the run | yes |
 | `npx playwright test --project=smoke` | `tests/smoke` (2): offline check of the single-file HTML build. The project exists only when `STANDALONE_PAGE` is set | no server |
 | `npm run planted -- --stable <url> --planted <defect>=<url> …` | the planted-defect proof ([below](#planted-defect-proof)) | one instance per URL |
