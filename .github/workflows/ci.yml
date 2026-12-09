@@ -1,7 +1,10 @@
-# GitHub equivalent of .gitlab-ci.yml (the primary pipeline). NOT YET RUN on GitHub Actions.
-# Black-box: never checks out, builds or starts Tideway; tests the instance at vars.TIDEWAY_BASE_URL.
-# Repository variables: TIDEWAY_BASE_URL, TIDEWAY_CONTRACT_URL (required), TIDEWAY_STANDALONE_URL, TIDEWAY_TEST_ENV,
-# BROWSER, REPEAT_EACH, ARTIFACT_RETENTION_DAYS (optional). Secret: TIDEWAY_WEBHOOK_SECRET (required).
+# GitHub equivalent of .gitlab-ci.yml (the primary pipeline).
+# Black-box: never checks out or builds Tideway's source. It tests the instance at vars.TIDEWAY_BASE_URL, which is either
+# one your team already runs, or (when vars.TIDEWAY_IMAGE is set) Tideway's published Docker image, started fresh as a
+# service container in each test job and discarded with it. With the image, set TIDEWAY_BASE_URL to
+# http://localhost:4010 and TIDEWAY_CONTRACT_URL to ${BASE_URL}/openapi.yaml. See README "CI/CD".
+# Repository variables: TIDEWAY_BASE_URL, TIDEWAY_CONTRACT_URL (required), TIDEWAY_IMAGE, TIDEWAY_STANDALONE_URL,
+# TIDEWAY_TEST_ENV, BROWSER, REPEAT_EACH, ARTIFACT_RETENTION_DAYS (optional). Secret: TIDEWAY_WEBHOOK_SECRET (required).
 # The build label in evidence is the branch or tag and commit. Every other setting has a default: see .env.example.
 #
 #   pull_request      verify (typecheck, lint, unit tests incl. framework, golden is current) → smoke
@@ -73,6 +76,16 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Tideway's published image, when vars.TIDEWAY_IMAGE is set; an empty image means no service (test BASE_URL as is).
+    services:
+      tideway:
+        image: ${{ vars.TIDEWAY_IMAGE }}
+        env:
+          RATES: fixed # the deterministic suites need fixed rates (the setup project checks)
+        ports: ['4010:4010']
+        options: >-
+          --health-cmd "node -e \"fetch('http://127.0.0.1:4010/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
+          --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -88,6 +101,16 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Tideway's published image, when vars.TIDEWAY_IMAGE is set; an empty image means no service (test BASE_URL as is).
+    services:
+      tideway:
+        image: ${{ vars.TIDEWAY_IMAGE }}
+        env:
+          RATES: fixed # the deterministic suites need fixed rates (the setup project checks)
+        ports: ['4010:4010']
+        options: >-
+          --health-cmd "node -e \"fetch('http://127.0.0.1:4010/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
+          --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -102,6 +125,16 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Tideway's published image, when vars.TIDEWAY_IMAGE is set; an empty image means no service (test BASE_URL as is).
+    services:
+      tideway:
+        image: ${{ vars.TIDEWAY_IMAGE }}
+        env:
+          RATES: fixed # the deterministic suites need fixed rates (the setup project checks)
+        ports: ['4010:4010']
+        options: >-
+          --health-cmd "node -e \"fetch('http://127.0.0.1:4010/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
+          --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

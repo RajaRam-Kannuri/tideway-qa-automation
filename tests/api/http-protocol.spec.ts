@@ -170,20 +170,15 @@ test.describe('request bodies', () => {
     await expectNoFinancialChange(customer, before, 'bodies that are not JSON');
   });
 
-  test(
-    'TW-111: a request body far larger than any valid request is refused with 413',
-    { tag: ['@security', '@known-defect', DEFECTS.tag('TW-111')] },
-    async ({ customer }) => {
-      // A valid quote request followed by whitespace: still valid JSON, so only a size limit can refuse it. Whitespace keeps
-      // the call log small, as the recorded request is the parsed body.
-      const json = JSON.stringify(quoteBody());
-      const r = await customer.rawText('POST', API_PATHS.quotes, json + ' '.repeat(OVERSIZED_BODY_BYTES - json.length));
-      expect(r.status, 'an oversized body must be a client error, never a crash').toBeLessThan(500);
-      await knownDefect('TW-111', /no body size limit/, async () => {
-        expect(r.status, `a ${OVERSIZED_BODY_BYTES}-byte body was answered: no body size limit`).toBe(413);
-      });
-    },
-  );
+  // Was known defect TW-111 (found 9 Dec 2026, fixed 10 Dec 2026): now a regular regression test. See docs/defects.md.
+  test('a request body far larger than any valid request is refused with 413', { tag: ['@security'] }, async ({ customer }) => {
+    // A valid quote request followed by whitespace: still valid JSON, so only a size limit can refuse it. Whitespace keeps
+    // the call log small, as the recorded request is the parsed body.
+    const json = JSON.stringify(quoteBody());
+    const r = await customer.rawText('POST', API_PATHS.quotes, json + ' '.repeat(OVERSIZED_BODY_BYTES - json.length));
+    expect(r.status, 'an oversized body must be a client error, never a crash').toBeLessThan(500);
+    expect(`${r.status} ${problemOf(r).error}`, `a ${OVERSIZED_BODY_BYTES}-byte body must be refused before parsing`).toBe(`413 ${ERROR.payloadTooLarge}`);
+  });
 
   test(
     'TW-110: a currency sent as a JSON array instead of a string is refused, not quoted',

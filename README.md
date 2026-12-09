@@ -274,6 +274,7 @@ Both pipelines ([.gitlab-ci.yml](.gitlab-ci.yml), the primary one, and [.github/
 | `TIDEWAY_CONTRACT_URL` | `CONTRACT_URL` | required |
 | `TIDEWAY_WEBHOOK_SECRET` | `WEBHOOK_SECRET` | required; a masked variable in GitLab, a repository secret in GitHub |
 | `TIDEWAY_TEST_ENV` | `TEST_ENV` | optional |
+| `TIDEWAY_IMAGE` (GitHub) | a Tideway service container in each test job | optional; e.g. `ghcr.io/rajaram-kannuri/tideway-app:latest`. Empty: no container, `TIDEWAY_BASE_URL` is tested as is. See "Testing the published image" below |
 | `TIDEWAY_STANDALONE_URL` | `STANDALONE_PAGE` | optional; the smoke project runs only when set |
 | `REPEAT_EACH`, `BROWSER` | the same names | optional |
 | `ARTIFACT_RETENTION` (GitLab), `ARTIFACT_RETENTION_DAYS` (GitHub) | how long uploaded evidence is kept | default 14 days |
@@ -291,7 +292,22 @@ The build label in evidence comes from the commit ref. Every test job redacts it
 | Nightly | every live test `REPEAT_EACH` times, no retries | — (flaky counts as failed) |
 | Manual | the planted-defect proof, or (GitHub) a regression against any `base_url` | — |
 
-**Hooking it to Tideway's deploy.** The framework never deploys or starts Tideway; Tideway's pipeline tells it where the new build is.
+**Testing the published image (GitHub).** Tideway publishes a Docker image on every push to its `main`. Set the repository variable
+`TIDEWAY_IMAGE` to it, and each test job (`smoke`, `regression`, `stability`) starts a fresh copy as a service container, in
+fixed-rate mode, tests it and discards it with the job. No hosted instance is needed, and every run starts from the same clean
+state. Set the other variables to match:
+
+| Variable | Value with the image |
+|---|---|
+| `TIDEWAY_IMAGE` | `ghcr.io/rajaram-kannuri/tideway-app:latest` (or a `:sha-<commit>` tag to pin one build) |
+| `TIDEWAY_BASE_URL` | `http://localhost:4010` |
+| `TIDEWAY_CONTRACT_URL` | `${BASE_URL}/openapi.yaml` |
+| `TIDEWAY_WEBHOOK_SECRET` (secret) | the image's test webhook secret (Tideway's README: `WEBHOOK_SECRET`) |
+
+This stays black-box: the pipeline runs a released artifact and never checks out, reads or builds Tideway's source.
+The image is published for linux/amd64 (GitHub's hosted runners) and linux/arm64 (Apple silicon), so the same tag also runs locally.
+
+**Hooking it to Tideway's deploy.** The framework never deploys Tideway; Tideway's pipeline tells it where the new build is.
 
 - **GitLab**: from Tideway's pipeline, after deploy, a multi-project trigger with the URL as a variable:
 
@@ -321,7 +337,8 @@ Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one 
 
 | Check | Result |
 |---|---|
-| `npm test` (all projects) | 543 expected outcomes: 524 passed, 19 known defects failing as documented; **0 unexpected, 0 flaky**; 39.8 s |
+| `npm test` (all projects), 10 Dec, against Tideway's Docker image (fixed rates), started as the GitHub pipeline starts it | 545 expected outcomes: 527 passed, 18 known defects failing as documented; **0 unexpected, 0 flaky**; 36.9 s. The image was built natively for Apple silicon from the product's source at the commit that was then published |
+| `npm test` (all projects), 9 Dec | 543 expected outcomes: 524 passed, 19 known defects failing as documented; **0 unexpected, 0 flaky**; 39.8 s |
 | The five newest files (HTTP protocol, auth and access, documented errors, races, browser resilience), `--repeat-each=3` | 235 expected outcomes, **0 unexpected, 0 flaky** |
 | `tests/api/races.spec.ts`, `--repeat-each=10` and `=20` (before the files were combined) | 141 and 281 passed, 0 flaky |
 | Stability, api + e2e `--repeat-each=3` (before the five newest files) | 943 runs, **0 unexpected, 0 flaky** |
@@ -329,6 +346,8 @@ Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one 
 | Redaction gate | redact, then scan: clean (76 files). On 8 Dec a deliberately leaky failing test made the scan fail, including inside the HTML report's trace zip; after redaction it was clean. |
 | typecheck, lint, format | clean (lint: 0 errors, 2 warnings in framework tests) |
 | Planted defects | all 15 have tagged tests (29), all pass on the stable instance; not run against planted instances in this build |
+
+**What the 10 Dec run found.** The first run against the image failed twice, both for real reasons: the product's contract had changed (the pinned copy was reviewed and updated), and TW-111 had stopped reproducing because the product added a 1 MB body limit (the fix was confirmed and the test became a regular regression test). The new test then found that the product's 413 and 429 bodies carried a field outside the contract's `Error` schema; the product moved it into `detail`.
 
 **Not run**
 

@@ -17,6 +17,7 @@ A black-box test automation framework for the Tideway money transfer product, bu
 1. **Black-box.** Tideway is a separate project, run by someone else.
    - Never read, import, build or start its source code.
    - The only links to the product are `BASE_URL`, its contract (`CONTRACT_URL`), and the documented `/v1/test-data/*` sandbox endpoints.
+   - The one exception is CI: the GitHub pipeline may start Tideway's published Docker image (`vars.TIDEWAY_IMAGE`) as a service container. That is a released artifact, run exactly as published, not its source; tests still reach it only through `BASE_URL`.
    - No hard-coded instance, contract location or secret: they come from `.env` or CI variables only. A missing one stops the run with a message naming it.
    - Lint enforces the import rule.
 2. **Dependencies point downward.** The order is tests → fixtures and testkit → pages → components → helpers → data → lib → utils.

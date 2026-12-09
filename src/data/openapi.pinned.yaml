@@ -5,7 +5,9 @@ info:
   version: 2.0.0
   description: 'Amounts are strings of integer minor units ("10050" is 100.50 USD, "452" is 452 JPY). A simulation: not a production banking integration, and all
     data is synthetic. Errors are {"error": "<code>"}, sometimes with detail fields. Every response carries an X-Correlation-ID header, echoing the request''s if
-    one was sent. The framework validates real responses against this file (framework/verifiers/contract.ts).'
+    one was sent. The framework validates real responses against this file (framework/verifiers/contract.ts).
+    When public-hosting limits are switched on (off by default), any request may also get 429 rate_limited (with Retry-After), POST /v1/test-data/accounts
+    may get 503 at_capacity, and an evicted account''s token gets 401. Request bodies over 1 MB always get 413 payload_too_large.'
 servers:
 - url: http://127.0.0.1:4010
 security:

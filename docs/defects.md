@@ -29,9 +29,9 @@ curl -s -X POST $B/v1/test-data/settings "${H[@]}" -d '{"payoutMode":"manual"}'
 | [TW-105](#tw-105) | The published OpenAPI document contains mangled keys that are not valid in OpenAPI 3.0 | Medium | Open | known defect, [tests/api/contract.spec.ts:164](../tests/api/contract.spec.ts#L164) |
 | [TW-106](#tw-106) | Five served routes are missing from the contract | Low | Open | pinned route list (not a known defect), [tests/api/contract.spec.ts:210](../tests/api/contract.spec.ts#L210) |
 | [TW-107](#tw-107) | `X-Correlation-ID` is not echoed on `GET /` or `GET /openapi.yaml` | Low | Open | known defect, [tests/api/contract.spec.ts:261](../tests/api/contract.spec.ts#L261) |
-| [TW-110](#tw-110) | A currency sent as a JSON array is quoted, and converting the quote books money to a phantom `["PHP"]` balance | High | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:188](../tests/api/http-protocol.spec.ts#L188) |
-| [TW-111](#tw-111) | No request body size limit: a 5 MiB body is parsed and answered 201 | Medium | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:173](../tests/api/http-protocol.spec.ts#L173) |
-| [TW-112](#tw-112) | Failed card saves are never throttled, so the API can be used for card testing | High | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:273](../tests/api/http-protocol.spec.ts#L273) |
+| [TW-110](#tw-110) | A currency sent as a JSON array is quoted, and converting the quote books money to a phantom `["PHP"]` balance | High | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:183](../tests/api/http-protocol.spec.ts#L183) |
+| [TW-111](#tw-111) | No request body size limit: a 5 MiB body is parsed and answered 201 | Medium | **Fixed 10 Dec** (found 9 Dec) | regression test, [tests/api/http-protocol.spec.ts:174](../tests/api/http-protocol.spec.ts#L174) |
+| [TW-112](#tw-112) | Failed card saves are never throttled, so the API can be used for card testing | High | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:268](../tests/api/http-protocol.spec.ts#L268) |
 | [TW-113](#tw-113) | HEAD is not answered like GET | Low | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:118](../tests/api/http-protocol.spec.ts#L118) |
 | [TW-120](#tw-120) | A 401 carries no `WWW-Authenticate` challenge | Low | Open, found 9 Dec | known defect, [tests/api/auth-and-access.spec.ts:201](../tests/api/auth-and-access.spec.ts#L201) |
 | [TW-130](#tw-130) | `POST /v1/transfers` answers 422 `amount_mismatch`, a code its contract does not document | Low | Open, found 9 Dec | known defect, [tests/api/documented-errors.spec.ts:155](../tests/api/documented-errors.spec.ts#L155) |
@@ -485,7 +485,7 @@ curl -s $B/v1/accounts/<account id>/balances "${H[@]}"
 
 **Likely cause (inferred from behaviour).** Currency fields are compared to the supported list without checking the type first, so an array holding a supported code passes, and the array itself is stored.
 
-**Guard.** [tests/api/http-protocol.spec.ts:188](../tests/api/http-protocol.spec.ts#L188). It runs as `knownDefect('TW-110', /array currency was quoted/, …)` at line 197, and asserts only the quote step.
+**Guard.** [tests/api/http-protocol.spec.ts:183](../tests/api/http-protocol.spec.ts#L183). It runs as `knownDefect('TW-110', /array currency was quoted/, …)` at line 192, and asserts only the quote step.
 
 **Business impact.** Real USD leaves the customer's balance and lands in a balance no screen, payout or report treats as PHP. Money moves incorrectly.
 
@@ -495,7 +495,7 @@ curl -s $B/v1/accounts/<account id>/balances "${H[@]}"
 ## TW-111: No request body size limit
 
 - **Severity:** Medium
-- **Status:** Open. Found 9 Dec 2026.
+- **Status:** Fixed 10 Dec 2026. Found 9 Dec 2026. Tideway now refuses bodies over 1 MB with `413 payload_too_large`, and its contract documents it.
 
 **Steps to reproduce** (captured 9 Dec 2026)
 
@@ -516,7 +516,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/v1/fx/quotes "${H[@]}" --dat
 
 During probing a 50 MiB body was also answered 201. Nothing larger was tried, to protect the shared instance.
 
-**Guard.** [tests/api/http-protocol.spec.ts:173](../tests/api/http-protocol.spec.ts#L173). It runs as `knownDefect('TW-111', /no body size limit/, …)` at line 182. Outside the wrapper the test asserts the answer is below 500.
+**Guard.** [tests/api/http-protocol.spec.ts:174](../tests/api/http-protocol.spec.ts#L174), now a regular regression test: the 5 MiB body must be answered `413 payload_too_large`. Until 10 Dec it ran as `knownDefect('TW-111', /no body size limit/, …)`; the suite reported "TW-111 no longer reproduces" on the first run after the fix, which is how the fix was noticed.
 
 **Business impact.** Any free sandbox account can make the server read and parse arbitrarily large bodies: a memory-exhaustion and denial-of-service risk.
 
@@ -551,7 +551,7 @@ HTTP/1.1 422 Unprocessable Entity      (21st attempt: no Retry-After)
 
 During probing, 100 consecutive attempts were never limited, and no endpoint ever answered 429.
 
-**Guard.** [tests/api/http-protocol.spec.ts:273](../tests/api/http-protocol.spec.ts#L273). It runs as `knownDefect('TW-112', /none was throttled/, …)` at line 289. Outside the wrapper the test asserts every attempt was refused and no card was saved.
+**Guard.** [tests/api/http-protocol.spec.ts:268](../tests/api/http-protocol.spec.ts#L268). It runs as `knownDefect('TW-112', /none was throttled/, …)` at line 284. Outside the wrapper the test asserts every attempt was refused and no card was saved.
 
 **Business impact.** Card testing: a fraudster can use the endpoint to check stolen card numbers at machine speed. Fraud is made easier.
 

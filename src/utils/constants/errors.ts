@@ -8,6 +8,7 @@ export const ERROR = {
   unauthorized: 'unauthorized', // tests: 401 without or with a forged token
   notFound: 'not_found', // tests: 404 for an unknown route (contract.helper isUnknownRoute)
   invalidJson: 'invalid_json', // contract: 400 "Body is not JSON"; tests
+  payloadTooLarge: 'payload_too_large', // contract: info.description "Request bodies over 1 MB always get 413"; tests (TW-111, fixed)
   unexpectedField: 'unexpected_field', // contract: POST /v1/transfers 422, POST /v1/payment-methods/cards 422
   idempotencyKeyRequired: 'idempotency_key_required', // contract: POST /v1/transfers 400 "Missing Idempotency-Key"; tests
   idempotencyKeyReused: 'idempotency_key_reused', // contract: IdempotencyKey "same key with a different body is 409"; tests

@@ -34,7 +34,6 @@ export const DEFECTS = defineDefects(
       title: 'A currency sent as a JSON array is quoted; converting that quote books money to a phantom ["PHP"] balance',
       severity: 'blocker',
     },
-    'TW-111': { title: 'No request body size limit: a 5 MiB (and a 50 MiB) JSON body is parsed and answered 201', severity: 'major' },
     'TW-112': { title: 'Failed card saves are never throttled: the API can be used for card testing', severity: 'blocker' },
     'TW-113': { title: 'HEAD is not answered like GET: HEAD /health is 401 and HEAD /v1/transfers is 404', severity: 'minor' },
     'TW-120': { title: 'A 401 carries no WWW-Authenticate challenge naming the Bearer scheme', severity: 'minor' },
