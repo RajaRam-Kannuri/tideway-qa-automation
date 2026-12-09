@@ -8,7 +8,7 @@
 # The build label in evidence is the branch or tag and commit. Every other setting has a default: see .env.example.
 #
 #   pull_request      verify (typecheck, lint, unit tests incl. framework, golden is current) → smoke
-#   push to main      verify → full regression → publish-report (HTML report on GitHub Pages)
+#   push to main      verify → full regression → publish-report (dashboard + HTML report on GitHub Pages)
 #   nightly           stability: every live test REPEAT_EACH times (default 5), no retries
 #   manual            planted-defect proof: stable URL + "defect=url" pairs; or a regression against any base_url
 #   after a deploy    Tideway's pipeline sends a repository_dispatch event "tideway-deployed" with
@@ -122,14 +122,18 @@ jobs:
         with: { name: regression }
 
   publish-report:
-    # The latest main regression, published on GitHub Pages: the Playwright HTML report with summary.md beside it.
-    # It takes the artifact publish-evidence uploaded, which exists only if the secret scan passed, so nothing
-    # unscanned reaches this public site. A failed regression is published too: that is when people need to see it.
+    # The latest main regression, published on GitHub Pages:
+    #   index.html     the dashboard: verdict, KPIs, trend over the last runs, projects, known defects, failures
+    #   report/        the Playwright HTML report, with a video of every browser test
+    #   summary.md     the run summary; history.json  the trend data, carried over from the previous deploy
+    # It starts from the artifact publish-evidence uploaded, which exists only if the secret scan passed, and scans the
+    # finished site again, so nothing unscanned reaches this public site. A failed regression is published too.
     if: always() && github.ref == 'refs/heads/main' && contains(fromJSON('["success","failure"]'), needs.regression.result)
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       actions: read # deploy-pages looks up the run's pages artifact
       pages: write
       id-token: write
@@ -137,13 +141,30 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
       - uses: actions/download-artifact@v4
         with: { name: regression-evidence, path: evidence }
-      - name: Assemble the site
+      - name: Previous trend data (absent on the first deploy)
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          mkdir -p site
-          cp -R "evidence/$REPORTS_DIR/html/." site/
-          cp "evidence/$REPORTS_DIR/summary.md" site/ 2>/dev/null || true
+          site_url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null || true)
+          curl -sf "${site_url%/}/history.json" -o previous-history.json || echo '[]' > previous-history.json
+      - name: Assemble the site
+        env:
+          REPORTS_DIR: evidence/${{ env.REPORTS_DIR }}
+        run: |
+          mkdir -p site/report
+          cp -R "$REPORTS_DIR/html/." site/report/
+          cp "$REPORTS_DIR/summary.md" site/ 2>/dev/null || true
+          npm run -s dashboard -- --site site --history previous-history.json \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --commit "$GITHUB_SHA" --ref "$GITHUB_REF_NAME"
+      - name: Redact and scan the finished site (fails before deploy)
+        env: { REPORTS_DIR: site, TEST_RESULTS_DIR: site }
+        run: npm run -s artifacts:redact && npm run -s artifacts:scan
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: deploy

@@ -22,7 +22,8 @@
     "golden": "python3 scripts/golden.py > src/data/golden.ts",
     "artifacts:redact": "node scripts/artifacts.mjs redact",
     "artifacts:scan": "node scripts/artifacts.mjs scan",
-    "report": "node scripts/show-report.mjs"
+    "report": "node scripts/show-report.mjs",
+    "dashboard": "node scripts/dashboard.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

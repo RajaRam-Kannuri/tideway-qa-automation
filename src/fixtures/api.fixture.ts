@@ -7,6 +7,8 @@ import { Evidence } from '../lib/reporting/evidence';
 import { expect } from '../lib/matchers';
 import { HttpSession } from '../lib/http/http-session';
 import { SETTINGS } from '../lib/settings';
+import { blurInRecordings } from '../lib/recording-mask';
+import { RECORDING_MASK } from '../pages/AppPage';
 import { ECHOES_CORRELATION_ID, publishedContract } from '../helpers/contract.helper';
 import { REDACT } from '../helpers/redaction';
 import { ANNOTATIONS, ATTACHMENTS, TITLE_SEPARATOR } from '../lib/reporting/conventions';
@@ -28,6 +30,7 @@ import type { PayoutPartner } from '../helpers/api/payout-partner';
  *     teardown, naming the call and its correlation ID
  *   - every API response must echo the correlation ID it was sent
  *   - on failure, redacted evidence (markdown + JSON) is attached
+ *   - any browser page blurs card fields and the developer tools on screen, so a video never shows card data
  */
 type TestFixtures = { callLog: CallLog; evidence: Evidence; http: HttpSession; tideway: TidewayApi; customer: TidewayCustomer; partner: PayoutPartner };
 type WorkerFixtures = { contract: ContractValidator };
@@ -40,6 +43,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     { scope: 'worker' },
   ],
+
+  // Every browser context, including the smoke tests' standalone page: blurred before the page's first paint.
+  context: async ({ context }, use) => {
+    await blurInRecordings(context, RECORDING_MASK);
+    await use(context);
+  },
 
   callLog: async ({}, use, testInfo) => {
     await use(new CallLog(`${CORRELATION_PREFIX}${testInfo.testId.slice(0, 6)}-${testInfo.repeatEachIndex}`));

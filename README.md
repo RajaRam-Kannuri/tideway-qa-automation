@@ -46,7 +46,7 @@ After a run, read `reports/summary.md` first. It lists every failure as a busine
 Reports go under `reports/` (or `REPORTS_DIR`); Playwright's per-test output under `test-results/` (or `TEST_RESULTS_DIR`). Both are git-ignored.
 
 - **`summary.md`**: read this first; CI adds it to the job summary. Outcome counts, each failure as a business statement (amounts expected against actual, transfers and their timelines), the known defects and whether each still fails for its documented reason, and contract coverage.
-- **`html/`**: the Playwright report. Failing tests carry `evidence.md` / `evidence.json` (every amount check, timelines, the last API calls with correlation IDs, all redacted), `contract-violations.txt` when a response broke the contract, a masked screenshot for UI tests, and a trace without screenshots.
+- **`html/`**: the Playwright report. Failing tests carry `evidence.md` / `evidence.json` (every amount check, timelines, the last API calls with correlation IDs, all redacted), `contract-violations.txt` when a response broke the contract, a masked screenshot for UI tests, and a trace without screenshots. Every browser test carries a video of its run (`VIDEO`, default `on`).
 - **`junit.xml`**, **`results.json`**: for CI widgets and scripts.
 - **`contract/`**: the contract the instance published for this run, and the calls observed.
 - **`run.json`**: base URL, build label, environment and rate source.
@@ -120,10 +120,10 @@ tests/
   e2e/          browser journeys
   smoke/        single-file HTML build check (runs only when STANDALONE_PAGE is set)
   unit/         expected-value tests; unit/framework/ holds the framework's own tests
-test-results/   Playwright output: traces, masked failure screenshots (git-ignored)
+test-results/   Playwright output: traces, videos, masked failure screenshots (git-ignored)
 reports/        html/, junit.xml, results.json, summary.md, contract/ (git-ignored)
 scripts/        global-setup.ts (checks Tideway is reachable and on fixed rates, downloads its contract),
-                planted-defects.mjs, golden.py, artifacts.mjs + artifacts/ (redact and scan),
+                planted-defects.mjs, golden.py, dashboard.mjs + dashboard/ (the results dashboard), artifacts.mjs + artifacts/ (redact and scan),
                 install-browser.mjs (npm run setup), show-report.mjs (npm run report),
                 check-playwright-version.mjs (CI), run-conventions.mjs (settings for the .mjs scripts)
 docs/           defects.md (defects and evidence), risk-coverage-matrix.md (risk → test)
@@ -254,6 +254,7 @@ All settings are read in [src/lib/settings.ts](src/lib/settings.ts) and checked 
 | `E2E_TIMEOUT_MS` | Time limit for one browser journey | `45000` |
 | `EXPECT_TIMEOUT_MS` | How long a web-first assertion keeps retrying | `7000` |
 | `TRACE` | When to keep a trace: `retain-on-failure`, `retain-on-first-failure`, `on`, `off` | `retain-on-failure` |
+| `VIDEO` | Video of browser tests: `on`, `retain-on-failure`, `off` | `on` |
 | `REPORTS_DIR` | Where reports go. Give each parallel agent its own, for example `reports/agent-a` | `reports` |
 | `TEST_RESULTS_DIR` | Where Playwright's per-test output goes (traces, masked failure screenshots) | `test-results` |
 | `REPEAT_EACH` | How many times `npm run test:stability` runs each live test. Read by the npm script, so set it in the shell or CI, not in `.env` | `5` |
@@ -262,7 +263,7 @@ All settings are read in [src/lib/settings.ts](src/lib/settings.ts) and checked 
 
 Two things are deliberately not settings:
 - **Retries are always 0.** A retry hides a flaky test and can repeat a payment. Stability is measured with `--repeat-each` instead.
-- **Screenshots in traces, automatic screenshots and video are always off.** They would capture typed card numbers, which redaction cannot remove from an image. Failure screenshots are taken by the fixture with payment fields masked.
+- **Video is recorded with payment data blurred on screen.** Redaction cannot remove a card number from pixels, so the fixtures blur the card number, security code and holder name fields and the developer tools panel inside the page, before its first paint ([src/lib/recording-mask.ts](src/lib/recording-mask.ts)). The DOM is untouched, so locators and assertions are unaffected. [tests/e2e/recording-privacy.spec.ts](tests/e2e/recording-privacy.spec.ts) proves it on the real page. Screenshots in traces and automatic screenshots stay off; failure screenshots are taken by the fixture with the same fields masked.
 
 ### CI variables
 
@@ -333,7 +334,7 @@ The image is published for linux/amd64 (GitHub's hosted runners) and linux/arm64
 
 ## Status
 
-**Latest report, public:** [rajaram-kannuri.github.io/tideway-qa-automation](https://rajaram-kannuri.github.io/tideway-qa-automation/) is the Playwright HTML report of the most recent regression on `main`, with [summary.md](https://rajaram-kannuri.github.io/tideway-qa-automation/summary.md) beside it. The `publish-report` job replaces it after every push. It publishes only evidence that passed the redaction scan.
+**Latest results, public:** [rajaram-kannuri.github.io/tideway-qa-automation](https://rajaram-kannuri.github.io/tideway-qa-automation/) is a dashboard of the most recent regression on `main`. It shows the verdict, the counts, the trend over the last 60 runs, each project, the known defects and how each behaved, the failures and the slowest tests. From there, [report/](https://rajaram-kannuri.github.io/tideway-qa-automation/report/) is the full Playwright report, with a video of every browser test, and [summary.md](https://rajaram-kannuri.github.io/tideway-qa-automation/summary.md) is the run summary. The `publish-report` job rebuilds it after every push (`npm run dashboard`, [scripts/dashboard.mjs](scripts/dashboard.mjs)). It carries the trend over in `history.json`, starts only from evidence that passed the redaction scan, and scans the finished site again before deploying it.
 
 Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one local Tideway instance in fixed-rate mode. That instance was started by hand from the product's folder by the AI assistant working on this repository (the framework itself never starts it), then reached only through `BASE_URL`. Every number comes from `reports/results.json` or the command's own output.
 

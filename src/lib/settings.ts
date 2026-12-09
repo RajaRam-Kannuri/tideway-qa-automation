@@ -24,6 +24,7 @@ import CONVENTIONS from './run-conventions.json';
  *   E2E_TIMEOUT_MS       per-test timeout for browser journeys                      default 45000
  *   EXPECT_TIMEOUT_MS    how long a web-first assertion keeps retrying              default 7000
  *   TRACE                retain-on-failure | retain-on-first-failure | on | off     default retain-on-failure
+ *   VIDEO                on | retain-on-failure | off, for browser tests            default on
  *   CI                   set by CI systems: forbids .only
  *   GITHUB_ACTIONS       set by GitHub Actions: adds its annotation reporter
  *
@@ -38,6 +39,7 @@ if (fs.existsSync(path.join(ROOT, '.env'))) process.loadEnvFile(path.join(ROOT, 
 export type Browser = keyof typeof CONVENTIONS.browsers.devices;
 const BROWSERS = Object.keys(CONVENTIONS.browsers.devices) as [Browser, ...Browser[]];
 const TRACE_MODES = ['retain-on-failure', 'retain-on-first-failure', 'on', 'off'] as const;
+const VIDEO_MODES = ['on', 'retain-on-failure', 'off'] as const;
 
 const env = defineSettings({
   BASE_URL: setting.optionalUrl(),
@@ -55,6 +57,7 @@ const env = defineSettings({
   E2E_TIMEOUT_MS: setting.text('45000'),
   EXPECT_TIMEOUT_MS: setting.text('7000'),
   TRACE: setting.oneOf(TRACE_MODES, 'retain-on-failure'),
+  VIDEO: setting.oneOf(VIDEO_MODES, 'on'),
   CI: setting.flag(),
   GITHUB_ACTIONS: setting.flag(),
 });
@@ -108,7 +111,7 @@ export const SETTINGS = Object.freeze({
   reports,
   /** File names inside `reports`, the same in the config, the summary reporter, global setup, scripts and CI. */
   reportFiles: Object.freeze({ ...CONVENTIONS.reportFiles }),
-  /** Playwright's per-test output: traces and failure screenshots. */
+  /** Playwright's per-test output: traces, videos and failure screenshots. */
   testResults: path.resolve(env.TEST_RESULTS_DIR),
   buildLabel: env.TIDEWAY_BUILD_LABEL,
   contractChecks: env.CONTRACT === 'on',
@@ -122,6 +125,8 @@ export const SETTINGS = Object.freeze({
     expect: positiveInt('EXPECT_TIMEOUT_MS', env.EXPECT_TIMEOUT_MS),
   }),
   trace: env.TRACE,
+  /** Video of browser tests. Safe to record: the fixtures blur payment data on screen (src/lib/recording-mask.ts). */
+  video: env.VIDEO,
   ci: env.CI,
   githubActions: env.GITHUB_ACTIONS,
   redactionRules: path.join(ROOT, CONVENTIONS.redactionRules),

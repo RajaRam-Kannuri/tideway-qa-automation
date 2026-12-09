@@ -7,6 +7,7 @@ export { perTestKey, uniqueId } from './lib/ids';
 export { planted } from './lib/known-defect';
 export { needs } from './helpers/environment/driver';
 export { step } from './lib/step';
+export { RECORDING_BLUR } from './lib/recording-mask';
 export { roundRatio, type Rounding } from './utils/money/rounding';
 export { lintOpenApi } from './lib/contract/lint';
 export { normalisePath } from './lib/contract/validator';

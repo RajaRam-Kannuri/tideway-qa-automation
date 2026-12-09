@@ -33,12 +33,14 @@ const summary: SummaryReporterOptions = {
 
 const browser = {
   ...devices[SETTINGS.browserDevice],
-  // SECURITY INVARIANTS, deliberately not settings: screenshots in the trace, automatic screenshots and video would
-  // capture typed card numbers and CVCs, which redaction cannot remove from images. The trace keeps DOM snapshots and
-  // network (redacted after the run); failure screenshots are taken by the fixture with payment fields masked.
+  // SECURITY: redaction cannot remove card numbers from pixels. Video is recorded because the fixtures blur card fields
+  // and the developer tools on screen before the first paint (src/lib/recording-mask.ts; tests/e2e/recording-privacy
+  // proves it). Screenshots in the trace and automatic screenshots stay off, deliberately not settings: failure
+  // screenshots are taken by the fixture with payment fields masked. The trace keeps DOM snapshots and network,
+  // redacted after the run.
   trace: { mode: SETTINGS.trace, screenshots: false, snapshots: true, sources: true },
   screenshot: 'off' as const,
-  video: 'off' as const,
+  video: SETTINGS.video,
 };
 
 export default defineConfig({

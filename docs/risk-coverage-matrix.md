@@ -24,9 +24,9 @@ Unit tests were recounted after the agent-tool checks were added. Product counts
 | unit | framework + unit | 150 | framework (`tests/unit/framework`) 79: agent-tools 2, money 19, rounding 18, lint-boundaries 12, contract-validator 8, known-defect 4, redaction 4, settings 4, factory 3, http-session 3, contract-source 2. Unit 71: oracle 34, golden 23, pricing-and-ledger 14 |
 | setup | (precondition) | 1 | global-setup 1 (`scripts/global-setup.ts`) |
 | api | api + contract | 341 | quotes 82, recipients 66, cards 37, transfer-lifecycle 33, documented-errors 24, conversions 19, financial-integrity 18, races 14, partner-webhooks 14, http-protocol 12, contract 8, auth-and-access 8, access-and-input 6 |
-| e2e | e2e | 53 | resilience 20, convert 14, send-money 8, pay-by-card 6, transfer-outcomes 5 |
+| e2e | e2e | 54 | resilience 20, convert 14, send-money 8, pay-by-card 6, transfer-outcomes 5, recording-privacy 1 |
 | smoke | smoke | 2 | standalone 2 (`tests/smoke`; the project exists only when `STANDALONE_PAGE` is set) |
-| **total** | | **545**, or **547** with `STANDALONE_PAGE` | |
+| **total** | | **546**, or **548** with `STANDALONE_PAGE` | |
 
 Notes on the counts:
 
@@ -218,6 +218,7 @@ A balanced ledger alone proves little. A refund that keeps the fee still balance
 | The page sends or shows the card number instead of the token | e2e | [tests/e2e/pay-by-card.spec.ts:47](../tests/e2e/pay-by-card.spec.ts#L47) `paying by card in the browser › the card is saved as a token, the payment carries the token and never the card number, and the page masks the card everywhere` | — |
 | Test fixtures (verification code, test card numbers) appear on customer screens | e2e | [tests/e2e/send-money.spec.ts:254](../tests/e2e/send-money.spec.ts#L254) (listed under R11) | — |
 | Evidence and reports keep tokens or card numbers | framework | [tests/unit/framework/redaction.spec.ts:15](../tests/unit/framework/redaction.spec.ts#L15) `Luhn decides what is a card number`; [:21](../tests/unit/framework/redaction.spec.ts#L21) `text: tokens and Luhn-valid card numbers are removed; amounts, IDs and non-card digit runs stay`; [:27](../tests/unit/framework/redaction.spec.ts#L27) `values: secret keys are replaced, identifiers keep their last four, nesting and arrays are followed`; [:42](../tests/unit/framework/redaction.spec.ts#L42) `the scan finds what redaction would remove, and prints only masked samples` | — |
+| A test video shows a card number, security code, holder name or a raw request with a token (pixels cannot be redacted) | e2e | [tests/e2e/recording-privacy.spec.ts:8](../tests/e2e/recording-privacy.spec.ts#L8) `card fields and the developer tools are blurred on screen, so a test video never shows card data` | — |
 | The call log records secrets | framework | [tests/unit/framework/http-session.spec.ts:61](../tests/unit/framework/http-session.spec.ts#L61) `every call gets a unique correlation ID, is logged redacted, and is seen by observers` | — |
 
 ### R7. Money goes to the wrong or an undeliverable destination (P0)

@@ -1,11 +1,22 @@
 import { Locator, Page } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { SENSITIVE_CARD_FIELDS } from '../components/CardForm';
 import { DeveloperTools } from '../components/DeveloperTools';
+import type { RecordingMask } from '../lib/recording-mask';
 import { Navigation, type View } from '../components/Navigation';
 import { ActivityPage } from './ActivityPage';
 import { BalancesPage } from './BalancesPage';
 import { ConvertPage } from './ConvertPage';
 import { SendMoneyPage } from './SendMoneyPage';
+
+/** The accessible name of the page's developer and test tools panel, which lists raw API requests and tokens. */
+export const DEV_TOOLS_REGION = 'Developer and test tools';
+
+/**
+ * What is blurred on screen in every test run, so a video never shows card data: the same card fields and panel that
+ * sensitive() masks in failure screenshots, named the way the page labels them.
+ */
+export const RECORDING_MASK: RecordingMask = { labels: SENSITIVE_CARD_FIELDS, regions: [DEV_TOOLS_REGION] };
 
 /** The customer web app: a single page with views reached from the main navigation. */
 export class AppPage extends BasePage {
@@ -24,7 +35,7 @@ export class AppPage extends BasePage {
     this.balances = new BalancesPage(page);
     this.activity = new ActivityPage(page);
     this.convert = new ConvertPage(page);
-    this.dev = new DeveloperTools(page.getByRole('complementary', { name: 'Developer and test tools' }));
+    this.dev = new DeveloperTools(page.getByRole('complementary', { name: DEV_TOOLS_REGION }));
   }
 
   protected async ready(): Promise<void> {
