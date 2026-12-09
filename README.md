@@ -333,6 +333,8 @@ The image is published for linux/amd64 (GitHub's hosted runners) and linux/arm64
 
 ## Status
 
+**Latest report, public:** [rajaram-kannuri.github.io/tideway-qa-automation](https://rajaram-kannuri.github.io/tideway-qa-automation/) is the Playwright HTML report of the most recent regression on `main`, with [summary.md](https://rajaram-kannuri.github.io/tideway-qa-automation/summary.md) beside it. The `publish-report` job replaces it after every push. It publishes only evidence that passed the redaction scan.
+
 Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one local Tideway instance in fixed-rate mode. That instance was started by hand from the product's folder by the AI assistant working on this repository (the framework itself never starts it), then reached only through `BASE_URL`. Every number comes from `reports/results.json` or the command's own output.
 
 | Check | Result |

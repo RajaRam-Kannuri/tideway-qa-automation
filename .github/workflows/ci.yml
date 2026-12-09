@@ -8,7 +8,7 @@
 # The build label in evidence is the branch or tag and commit. Every other setting has a default: see .env.example.
 #
 #   pull_request      verify (typecheck, lint, unit tests incl. framework, golden is current) → smoke
-#   push to main      verify → full regression
+#   push to main      verify → full regression → publish-report (HTML report on GitHub Pages)
 #   nightly           stability: every live test REPEAT_EACH times (default 5), no retries
 #   manual            planted-defect proof: stable URL + "defect=url" pairs; or a regression against any base_url
 #   after a deploy    Tideway's pipeline sends a repository_dispatch event "tideway-deployed" with
@@ -120,6 +120,33 @@ jobs:
       - if: always()
         uses: ./.github/actions/publish-evidence
         with: { name: regression }
+
+  publish-report:
+    # The latest main regression, published on GitHub Pages: the Playwright HTML report with summary.md beside it.
+    # It takes the artifact publish-evidence uploaded, which exists only if the secret scan passed, so nothing
+    # unscanned reaches this public site. A failed regression is published too: that is when people need to see it.
+    if: always() && github.ref == 'refs/heads/main' && contains(fromJSON('["success","failure"]'), needs.regression.result)
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: regression-evidence, path: evidence }
+      - name: Assemble the site
+        run: |
+          mkdir -p site
+          cp -R "evidence/$REPORTS_DIR/html/." site/
+          cp "evidence/$REPORTS_DIR/summary.md" site/ 2>/dev/null || true
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
 
   stability:
     if: github.event_name == 'schedule'
