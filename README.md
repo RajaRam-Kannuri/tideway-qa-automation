@@ -34,7 +34,7 @@ Every run publishes a **[dashboard](https://rajaram-kannuri.github.io/tideway-qa
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph QA["tideway-qa (this repository)"]
         T["tests/<br/>api · e2e · unit"] --> F["fixtures<br/>fresh funded account per test"]
         F --> S["services and page objects"]
