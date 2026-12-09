@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info: { title: Example store, version: '1' }
+paths:
+  /v1/pets:
+    post:
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+  /v1/pets/{id}:
+    get:
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+  /v1/pets/mine:
+    get:
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object, required: [count], properties: { count: { type: integer } }, additionalProperties: false }
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [id, name, price]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        name: { type: string }
+        price: { type: string, pattern: '^[0-9]+$' }
+        tag: { type: string, nullable: true }
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: { type: string }
+        message: { type: string }

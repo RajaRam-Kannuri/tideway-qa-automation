@@ -1,0 +1,33 @@
+{
+  "$comment": "Planted-defect proof (scripts/planted-defects.mjs): each defect, what it breaks, and the failure message (a regular expression, as a string) that proves the right test caught it for the right reason. Tests opt in with { tag: planted('<defect>') }.",
+  "default": "refund-no-fee",
+  "defects": {
+    "refund-no-fee": {
+      "reason": "refunded to customer: expected 100\\.50 USD, actual 100\\.00 USD",
+      "what": "a failed transfer refunds the amount but keeps the fee"
+    },
+    "float": { "reason": "recipient gets: expected [\\d,.]+ JPY, actual [\\d,.]+ JPY", "what": "converted amount calculated in floating point" },
+    "dupe": { "reason": "the retry must return the original transfer|all copies get the same answer", "what": "the Idempotency-Key is ignored" },
+    "fee-twice": { "reason": "taken from balance: expected|total paid: expected", "what": "the fee is debited twice" },
+    "race": { "reason": "outcomes: ", "what": "balance check and debit are not atomic" },
+    "precision": { "reason": "opening balance must be stored exactly|after converting 1\\.00 USD", "what": "balances pass through a JS number" },
+    "expiry": { "reason": "a quote 0\\.5 s past its guarantee must be refused", "what": "quotes accepted for one second too long" },
+    "drift": { "reason": "25 x \\(1\\.10 USD out, 150 JPY in\\)|ledger nets must equal", "what": "every 25th conversion credits one unit too many" },
+    "webhook-race": {
+      "reason": "after ten copies|one refund credit to the customer",
+      "what": "parallel copies of one payout event are applied more than once"
+    },
+    "late-event": { "reason": "a failure reported after delivery must be ignored", "what": "a failure after delivery still refunds" },
+    "pan-leak": { "reason": "a saved card must never echo the card number", "what": "the full card number is echoed when a card is saved" },
+    "card-refund-balance": {
+      "reason": "customer balance after|the refund must go back to the original funding source",
+      "what": "a card refund goes to the balance"
+    },
+    "3ds-skip": { "reason": "code undefined must not authenticate|code \"\" must not authenticate", "what": "a 3-D Secure check with no code is accepted" },
+    "replay": { "reason": "signed 6 minutes ago .*must not be applied", "what": "webhook timestamps are not checked" },
+    "refund-label": {
+      "reason": "the timeline must name the destination the refund actually went to",
+      "what": "the refund timeline entry always says the balance"
+    }
+  }
+}

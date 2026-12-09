@@ -1,0 +1,312 @@
+# tideway-qa
+
+Black-box test automation for **Tideway**, a cross-border money transfer product, built with Playwright and TypeScript.
+
+- **Black-box.** The framework knows Tideway only through three things: a base URL, the OpenAPI contract that URL publishes, and the documented sandbox controls (`/v1/test-data/*`). It never imports, builds or starts product code, and lint rejects any import that tries.
+- **Standard Playwright layout.** Framework code is in `src/`, tests are in `tests/`, Playwright's output is in `test-results/`, and reports are in `reports/`. Each folder in `src/` has one job, listed below.
+- **Rules for people and AI agents** are in [AGENTS.md](AGENTS.md). The design and the reasons for it are in [Design](#design) below.
+- **Two documents sit beside this README:** [docs/defects.md](docs/defects.md), every product defect found, with request and response evidence; and [docs/risk-coverage-matrix.md](docs/risk-coverage-matrix.md), every product risk mapped to the test that checks it.
+
+## Run it
+
+Start Tideway the way your team does, in fixed-rate mode. The framework never starts it. Then:
+
+```sh
+npm run setup                                   # npm ci + the browser named by BROWSER (default chromium)
+cp .env.example .env                            # then set BASE_URL, CONTRACT_URL and WEBHOOK_SECRET there
+npm test                                        # everything
+npm run verify                                  # typecheck, lint and unit tests (no product needed)
+```
+
+| Command | What it runs | Needs Tideway |
+|---|---|---|
+| `npm run setup` | `npm ci`, then the browser named by `BROWSER` (default `chromium`) | no |
+| `npm run verify` | typecheck, lint (including the folder rules), then the `unit` project | no |
+| `npm run test:unit` | `tests/unit` (148): the expected-value calculators against hand-worked and Python-computed tables (71), and the framework's own tests in `tests/unit/framework` (77). Needs no settings at all | no |
+| `npm run test:api` | the setup check, then `tests/api` (341), including the contract tests | yes |
+| `npm run test:e2e` | the setup check, then the browser journeys in `tests/e2e` (53) | yes |
+| `npm run test:smoke` | every test tagged `@smoke`: one fast path per area | yes |
+| `npm test` | every project (543 tests, setup check included) | yes |
+| `npm run test:stability` | api + e2e, every test `REPEAT_EACH` times (default 5), no retries: any flaky test fails the run | yes |
+| `npx playwright test --project=smoke` | `tests/smoke` (2): offline check of the single-file HTML build. The project exists only when `STANDALONE_PAGE` is set | no server |
+| `npm run planted -- --stable <url> --planted <defect>=<url> …` | the planted-defect proof ([below](#planted-defect-proof)) | one instance per URL |
+| `npm run golden` | regenerates `src/data/golden.ts` from `scripts/golden.py` | no (needs `python3`) |
+| `npm run artifacts:redact` / `artifacts:scan` | redact `test-results/` and `reports/` (traces and zips included), then fail if any token, secret or card number survives | no |
+| `npm run format` | Prettier check; it reports, it does not rewrite | no |
+| `npm run report` | open the HTML report (`reports/html`, or `<REPORTS_DIR>/html`) | no |
+
+If Tideway is not reachable, or does not publish fixed rates, the setup check ([scripts/global-setup.ts](scripts/global-setup.ts)) stops the run with a message that says so.
+
+To run one file: `npx playwright test tests/api/cards.spec.ts`.
+
+After a run, read `reports/summary.md` first. It lists every failure as a business statement (expected against actual amounts, transfer timeline, correlation IDs), the known defects and whether each still reproduces, and the contract operations never exercised.
+
+### What a run writes
+
+Reports go under `reports/` (or `REPORTS_DIR`); Playwright's per-test output under `test-results/` (or `TEST_RESULTS_DIR`). Both are git-ignored.
+
+- **`summary.md`**: read this first; CI adds it to the job summary. Outcome counts, each failure as a business statement (amounts expected against actual, transfers and their timelines), the known defects and whether each still fails for its documented reason, and contract coverage.
+- **`html/`**: the Playwright report. Failing tests carry `evidence.md` / `evidence.json` (every amount check, timelines, the last API calls with correlation IDs, all redacted), `contract-violations.txt` when a response broke the contract, a masked screenshot for UI tests, and a trace without screenshots.
+- **`junit.xml`**, **`results.json`**: for CI widgets and scripts.
+- **`contract/`**: the contract the instance published for this run, and the calls observed.
+- **`run.json`**: base URL, build label, environment and rate source.
+
+### Deciding on a release
+
+| Signal | Blocks a release? |
+|---|---|
+| Any unexpected failure | **Yes.** There are no retries, so a red result is never hidden by a rerun. |
+| A known defect still failing for its documented reason | Not by itself: it is a visible, owned risk in [docs/defects.md](docs/defects.md). The ones rated `blocker` (below) block on their merits. |
+| A known defect that stopped reproducing, or fails differently | **Yes**, until someone confirms the fix and removes its `knownDefect` wrapper. |
+| A contract violation on any response | **Yes.** The test fails at teardown. |
+| A planted defect not caught for its intended reason | Yes for the planted job: a guard was weakened. |
+| Secrets found in artifacts | **Yes.** The scan fails and nothing is uploaded. |
+
+Five open defects are rated `blocker` in [src/data/known-defects.ts](src/data/known-defects.ts), because they are about money moving wrongly or fraud being made easier. Money tests can be green while they stay open:
+
+- **TW-003**: a card removed during 3-D Secure is still charged.
+- **TW-004**: cash pickup references are predictable.
+- **TW-110**: a currency sent as a JSON array books real money into a phantom balance.
+- **TW-112**: failed card saves are never throttled, so the API can be used for card testing.
+- **TW-150**: after a server error on "Confirm and pay", the page retries with a new idempotency key: the customer has paid but is told it failed.
+
+## Folder map
+
+```
+package.json, playwright.config.ts, tsconfig.json
+.env (local, git-ignored), .env.example
+README.md, AGENTS.md, CLAUDE.md
+src/
+  pages/        page objects: BasePage, AppPage, SendMoneyPage, BalancesPage, ActivityPage, ConvertPage
+  components/   parts of pages: BaseComponent, AmountStep, RecipientForm, CardForm, ReviewAndPay,
+                CardChallenge, TransferStatus, Navigation, DeveloperTools
+  fixtures/     api.fixture.ts (customer, partner, tideway, evidence, contract), ui.fixture.ts (app), index.ts
+  helpers/      Tideway-specific building blocks:
+    api/          one service per Tideway API resource, the TidewayApi client, the payout partner (signed webhooks),
+                  idempotency.ts (Idempotency-Key header and fresh keys)
+    funding/      one strategy per funding method: balance, card, bank transfer
+    assertions/   expectAmounts, expectPostings, expectNoFinancialChange, ...
+    environment/  sandbox driver (test data, clock, partner behaviour), preflight.ts (the fixed-rate check)
+    send-money.helper.ts (startTransfer, sendFunded, ...), setup.helper.ts (ensureRecipient, ensureCard),
+    ui-network.helper.ts (recognises the page's own API calls), contract.helper.ts, redaction.ts (REDACT),
+    problem.ts (problemOf), evidence.ts (transferEntity)
+  lib/          core libraries, not about Tideway: anything product-specific (the correlation header, the
+                shape of an API id) is passed in by the Tideway code, not written here
+    http/         HTTP session (correlation IDs, call log), ApiService base class, ApiResponse
+    contract/     OpenAPI response validator, coverage, contract download, openapi.ts (HTTP_METHODS, ...)
+    redaction/    removes card numbers, tokens and secrets from evidence and artifacts
+    reporting/    per-test evidence, CI summary reporter, conventions.ts (annotation and attachment names,
+                  evidence limits)
+    settings.ts   the only place environment variables are read (loads .env)
+    run-conventions.json  names shared with the .mjs scripts: output folders, report files, tags, projects,
+                  browsers, the redaction rules path
+    known-defect.ts, matchers.ts, factory.ts (factory base class), ids.ts, step.ts, screenshot.ts
+  utils/        pure code, no Playwright, imports nothing else in src/:
+    constants/    product rules and vocabulary, each written once: corridors and rails (corridors.ts), cards,
+                  transfer lifecycle, pricing policy, product limits (product.ts), API error codes (errors.ts),
+                  headers, paths and ID shapes (protocol.ts), wait bounds (timing.ts)
+    expected/     expected values worked out independently: pricing, ledger postings
+    money/        Money, rounding, currencies
+    types.ts (API request and response types), text.ts, signing.ts, define-settings.ts
+  data/         test data: defaults.ts (default send, opening balances, journey()), recipient and card
+                factories, worked-examples.ts, golden.ts (generated by scripts/golden.py), planted-defects.json
+                (each planted defect and the failure it must cause), known-defects.ts (the TW-xxx register),
+                openapi.pinned.yaml (pinned copy of the published contract), redaction-rules.json
+  testkit.ts    everything tests may import, in one place
+tests/
+  api/          API tests, including contract.spec.ts
+  e2e/          browser journeys
+  smoke/        single-file HTML build check (runs only when STANDALONE_PAGE is set)
+  unit/         expected-value tests; unit/framework/ holds the framework's own tests
+test-results/   Playwright output: traces, masked failure screenshots (git-ignored)
+reports/        html/, junit.xml, results.json, summary.md, contract/ (git-ignored)
+scripts/        global-setup.ts (checks Tideway is reachable and on fixed rates, downloads its contract),
+                planted-defects.mjs, golden.py, artifacts.mjs + artifacts/ (redact and scan),
+                install-browser.mjs (npm run setup), show-report.mjs (npm run report),
+                check-playwright-version.mjs (CI), run-conventions.mjs (settings for the .mjs scripts)
+docs/           defects.md (defects and evidence), risk-coverage-matrix.md (risk → test)
+```
+
+Dependencies only point downward: tests → fixtures and testkit → pages → components → helpers → data → lib → utils. `utils` is pure: it uses no Playwright and imports nothing else in `src/`. That is how expected values stay independent of the product. Lint enforces the order, and [tests/unit/framework/lint-boundaries.spec.ts](tests/unit/framework/lint-boundaries.spec.ts) proves each rule with a deliberate violation.
+
+**Why there is no `playwright/.auth` folder.** Every test creates its own sandbox customer through the API, so there is no shared login to save and reuse.
+
+**Why there is no global teardown.** There is nothing to clean up: each sandbox customer belongs to one test and is never reused.
+
+## Design
+
+### Goals, and what is deliberately not built
+
+- **Black-box**: only a base URL, its published contract and the documented sandbox controls.
+- **Readable tests**: a test states business intent. It never builds a URL, never does arithmetic on amounts, never uses a CSS id or a sleep.
+- **Trustworthy results**: no retries; planted defects prove each test fails for the right reason; known defects stay visible and narrowly scoped; evidence is redacted before it leaves the machine.
+- **Nothing hard-coded**: the environment in settings, product rules and vocabulary in `src/utils/constants`, test data in `src/data`, each written once.
+- **Not built**: performance or load testing, visual regression, the product's own unit tests, and a driver for a deployed environment (the interface exists; `TEST_ENV=remote` is a seam).
+
+### Patterns, and why
+
+| Pattern | Where | Why |
+|---|---|---|
+| Service object, one per API resource | `src/helpers/api/*.service.ts` | Paths, headers and field names live in one place. |
+| Two method styles | every service | `send()` must succeed and throws `ApiError` with the correlation ID; `sendRaw()` returns the response for tests whose subject is the status. A failed setup reads differently from a failed assertion. |
+| Page object + component object | `src/pages`, `src/components` | Role, label and text locators only; a missing label shows up as an accessibility defect. |
+| Factory + builder | `src/data/*.factory.ts` | Valid by default; a test states only what matters: `recipients.build({ rail: 'PH/WALLET' }).without('walletNumber')`. |
+| Strategy | funding methods, environment driver | A new funding method or environment is one new file; the tables pick it up. |
+| Fixture injection | `src/fixtures` | Every test gets a fresh funded customer, an observed session, contract checking and evidence capture. |
+| Independent oracle | `src/utils/expected`, `scripts/golden.py` | Expected amounts come from a separate calculation (BigInt in TypeScript, `decimal` in Python), never from the product's answer. |
+| Custom matchers | `src/lib/matchers.ts` | Failures read in domain terms: `expect(t.fee).toEqualMoney('0.50 USD')`. |
+| Registry | `src/data/known-defects.ts` | Each known defect is declared once and referenced by ID from its test. |
+
+### Isolation and determinism
+
+- Each test gets its own sandbox customer, with its own balances, clock, rates and partner behaviour: full parallelism, no ordering, no shared state.
+- The instance must publish fixed rates; setup refuses to start otherwise.
+- Time is moved with the sandbox clock, never with sleeps. Idempotency keys and event IDs are derived from the test ID and repeat index, so repeats never collide.
+- No retries. Stability is measured with `--repeat-each`.
+
+### Evidence, redaction and known defects
+
+- Every API call is recorded with its correlation ID. On failure the fixture attaches the last calls and the transfer timeline.
+- Redaction happens twice: in-process when evidence is recorded, and over every artifact after the run, traces and zips included. Both use the same module and rules ([src/data/redaction-rules.json](src/data/redaction-rules.json)). A scan then checks for tokens, secrets and card numbers; if anything survives, CI fails the job and uploads nothing.
+- A known defect wraps only the one assertion that reproduces it: `await knownDefect('TW-003', /symptom/, async () => { … })`. The rest of the test must still pass. If the defect stops reproducing, the run goes red. Every run lists all known defects, so none disappear from view.
+
+### Planted-defect proof
+
+A planted defect is a deliberate bug in a separately started Tideway instance. `npm run planted -- --stable <url> --planted refund-no-fee=<url> …` runs the tests tagged `@planted:<defect>`: the stable instance must pass, and each planted instance must fail with that defect's intended-reason message (patterns in [src/data/planted-defects.json](src/data/planted-defects.json)). A timeout or setup error does not count as caught. There are no default URLs; whoever provides the instances starts them.
+
+### Adding to it
+
+- **Endpoint**: update the pinned contract, add a `x()` / `xRaw()` pair to the service that owns the resource. The coverage report lists the operation until a test calls it.
+- **Corridor or payout rail**: a row in `src/utils/constants/corridors.ts` and golden cases in `scripts/golden.py`; the table-driven quote, recipient and lifecycle tests pick it up.
+- **Funding method**: a `FundingStrategy` in `src/helpers/funding/`, registered in `index.ts`; the lifecycle and refund tables iterate over every registered strategy.
+- **Environment**: implement `EnvironmentDriver`, select it with `TEST_ENV`, and tag tests that need a control it lacks (`@needs:clock`) rather than weakening them.
+- **Another product**: `src/lib`, `src/utils/money`, `BasePage` and `BaseComponent` carry over unchanged.
+
+## What a test looks like
+
+Shortened from [tests/api/financial-integrity.spec.ts](tests/api/financial-integrity.spec.ts):
+
+```ts
+import { test, expect } from '@tideway/fixtures';
+import { FAILURE_REASONS, expectAmounts, sendFunded } from '@tideway/testkit';
+
+test('a failed payout refunds everything the customer paid, fee included', { tag: ['@money', '@refund'] }, async ({ customer, partner, evidence }) => {
+  const { transfer: t, expected } = await sendFunded(customer, { funding: 'CARD' });   // helper: quote, recipient, send, pay
+  (await partner.failed(t.payoutId!, FAILURE_REASONS.recipientAccountClosed)).expect(200, 'partner reports the payout failed');
+
+  const after = await customer.transfers.get(t.id);                                     // API service
+  expectAmounts(evidence, `refund of ${t.id}`, [                                        // expected values come from src/utils/expected,
+    ['paid by customer', expected.debit, after.sourceDebit],                            // never from the product's response
+    ['refunded to customer', expected.debit, after.refundedAmount],
+  ]);
+  expect(after.refundedTo, 'the refund must go back to the original funding source').toBe('CARD');
+});
+```
+
+- Tests import only from `@tideway/fixtures`, `@tideway/fixtures/ui.fixture` and `@tideway/testkit`.
+- Expected amounts come from `src/utils/expected/`, never from the product's own response.
+- Nothing is typed in twice: product words (error codes, failure reasons, statuses) come from `src/utils/constants/`, and test data (amounts, references) from `src/data/`.
+- Every test gets its own sandbox customer, so tests run in parallel with no shared state.
+
+## Settings
+
+All settings are read in [src/lib/settings.ts](src/lib/settings.ts) and checked before any test runs. To set them locally, copy [.env.example](.env.example) to `.env` (git-ignored) and change what you need. A variable already set in the shell or in CI wins over `.env`. The code has no default for the instance, its contract or the webhook secret: a missing one stops the run with a message that names it. Unit tests need none of them.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `BASE_URL` | The Tideway instance under test | none: required for api and e2e |
+| `CONTRACT_URL` | Where its OpenAPI contract is: a URL, or a file path if the team hands you a file. `${BASE_URL}` is replaced, e.g. `${BASE_URL}/openapi.yaml`. Ask the team where it is published | none: required for api and e2e |
+| `WEBHOOK_SECRET` | Payout-partner webhook secret | none: required for api and e2e |
+| `TEST_ENV` | `sandbox` (documented test-data endpoints), or `remote` (a seam, not implemented) | `sandbox` |
+| `STANDALONE_PAGE` | Path or URL of the single-file HTML build; the `smoke` project exists only when this is set | unset |
+| `TIDEWAY_BUILD_LABEL` | The build name printed in evidence | `stable` |
+| `CONTRACT` | `off` disables response validation (for diagnosis only, never in CI) | `on` |
+| `BROWSER` | Browser for e2e and smoke: `chromium`, `firefox` or `webkit`. `npm run setup` installs the one named here | `chromium` |
+| `WORKERS` | Parallel workers: a number (`4`) or a share of the CPU cores (`50%`) | Playwright's default |
+| `TEST_TIMEOUT_MS` | Time limit for one test, in milliseconds | `30000` |
+| `E2E_TIMEOUT_MS` | Time limit for one browser journey | `45000` |
+| `EXPECT_TIMEOUT_MS` | How long a web-first assertion keeps retrying | `7000` |
+| `TRACE` | When to keep a trace: `retain-on-failure`, `retain-on-first-failure`, `on`, `off` | `retain-on-failure` |
+| `REPORTS_DIR` | Where reports go. Give each parallel agent its own, for example `reports/agent-a` | `reports` |
+| `TEST_RESULTS_DIR` | Where Playwright's per-test output goes (traces, masked failure screenshots) | `test-results` |
+| `REPEAT_EACH` | How many times `npm run test:stability` runs each live test. Read by the npm script, so set it in the shell or CI, not in `.env` | `5` |
+
+`GITHUB_ACTIONS` (set by GitHub) switches on Playwright's GitHub reporter; elsewhere the console shows a plain list.
+
+Two things are deliberately not settings:
+- **Retries are always 0.** A retry hides a flaky test and can repeat a payment. Stability is measured with `--repeat-each` instead.
+- **Screenshots in traces, automatic screenshots and video are always off.** They would capture typed card numbers, which redaction cannot remove from an image. Failure screenshots are taken by the fixture with payment fields masked.
+
+### CI variables
+
+Both pipelines ([.gitlab-ci.yml](.gitlab-ci.yml), the primary one, and [.github/workflows/ci.yml](.github/workflows/ci.yml)) map their own variables onto the settings above:
+
+| CI variable | Becomes | Notes |
+|---|---|---|
+| `TIDEWAY_BASE_URL` | `BASE_URL` | required |
+| `TIDEWAY_CONTRACT_URL` | `CONTRACT_URL` | required |
+| `TIDEWAY_WEBHOOK_SECRET` | `WEBHOOK_SECRET` | required; a masked variable in GitLab, a repository secret in GitHub |
+| `TIDEWAY_TEST_ENV` | `TEST_ENV` | optional |
+| `TIDEWAY_STANDALONE_URL` | `STANDALONE_PAGE` | optional; the smoke project runs only when set |
+| `REPEAT_EACH`, `BROWSER` | the same names | optional |
+| `ARTIFACT_RETENTION` (GitLab), `ARTIFACT_RETENTION_DAYS` (GitHub) | how long uploaded evidence is kept | default 14 days |
+| `PLAYWRIGHT_VERSION` (GitLab) | the CI image's Playwright | the verify job fails if it differs from `@playwright/test` in `package.json` |
+
+The build label in evidence comes from the commit ref. Every test job redacts its output and then scans it; if a secret survives, the job fails and nothing is uploaded.
+
+### CI/CD
+
+| When | What runs | Blocks on failure |
+|---|---|---|
+| Pull or merge request | verify (typecheck, lint, unit tests, golden values current), then `@smoke` tests | the merge |
+| Push to `main` | verify, then the full regression | — (reports the commit) |
+| Tideway is deployed | verify, then the full regression against the instance just deployed | the release, if Tideway's pipeline waits for it |
+| Nightly | every live test `REPEAT_EACH` times, no retries | — (flaky counts as failed) |
+| Manual | the planted-defect proof, or (GitHub) a regression against any `base_url` | — |
+
+**Hooking it to Tideway's deploy.** The framework never deploys or starts Tideway; Tideway's pipeline tells it where the new build is.
+
+- **GitLab**: from Tideway's pipeline, after deploy, a multi-project trigger with the URL as a variable:
+
+  ```yaml
+  qa:
+    stage: verify-deploy
+    variables: { TIDEWAY_BASE_URL: $DEPLOYED_URL }
+    trigger: { project: <group>/tideway-qa-automation, strategy: depend }
+  ```
+
+  `strategy: depend` makes Tideway's pipeline fail if the regression fails. Trigger variables override this project's, so the same pipeline tests whichever environment was deployed.
+
+- **GitHub**: Tideway's workflow sends a `repository_dispatch` event:
+
+  ```sh
+  gh api repos/<owner>/tideway-qa-automation/dispatches \
+    -f event_type=tideway-deployed -F 'client_payload[base_url]=https://<deployed-url>'
+  ```
+
+  `client_payload[contract_url]` is optional. The token needs permission to start workflows in this repository.
+
+**Before the first run**: push this repository, set the variables in the table above, and make sure the runner can reach `TIDEWAY_BASE_URL` (a runner in the cloud cannot reach `127.0.0.1` on a laptop). The instance must publish fixed rates; the setup check stops the run with an explanation if it does not.
+
+## Status
+
+Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one local Tideway instance in fixed-rate mode. That instance was started by hand from the product's folder by the AI assistant working on this repository (the framework itself never starts it), then reached only through `BASE_URL`. Every number comes from `reports/results.json` or the command's own output.
+
+| Check | Result |
+|---|---|
+| `npm test` (all projects) | 543 expected outcomes: 524 passed, 19 known defects failing as documented; **0 unexpected, 0 flaky**; 39.8 s |
+| The five newest files (HTTP protocol, auth and access, documented errors, races, browser resilience), `--repeat-each=3` | 235 expected outcomes, **0 unexpected, 0 flaky** |
+| `tests/api/races.spec.ts`, `--repeat-each=10` and `=20` (before the files were combined) | 141 and 281 passed, 0 flaky |
+| Stability, api + e2e `--repeat-each=3` (before the five newest files) | 943 runs, **0 unexpected, 0 flaky** |
+| `unit` with no settings at all | 148 passed |
+| Redaction gate | redact, then scan: clean (76 files). On 8 Dec a deliberately leaky failing test made the scan fail, including inside the HTML report's trace zip; after redaction it was clean. |
+| typecheck, lint, format | clean (lint: 0 errors, 2 warnings in framework tests) |
+| Planted defects | all 15 have tagged tests (29), all pass on the stable instance; not run against planted instances in this build |
+
+**Not run**
+
+- **The GitLab and GitHub pipelines.** No remote repository or hosted Tideway was available. Both files parse, and every command they run passes locally, but not on Linux: running the CI image in Docker was not permitted in this session. GitLab documents variable expansion in `image:`; it does not for `artifacts:reports`, so the JUnit path is the pattern `**/junit.xml`.
+- **The `smoke` project**: no single-file HTML build was supplied.
+- **Planted-defect runs** against planted instances.
+- **Browsers other than Chromium**, and any deployed environment.
+- **Performance, load, and accessibility beyond accessible names.** The 405/412/413/415/429 tests assert safety properties, because the contract documents none of those statuses; rate limits were probed on a local instance only.

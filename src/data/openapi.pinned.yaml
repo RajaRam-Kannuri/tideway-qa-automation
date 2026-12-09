@@ -1,0 +1,1142 @@
+# The API contract. Real responses are validated against this file on every test run.
+openapi: 3.0.3
+info:
+  title: Tideway remittance demo API (simulation)
+  version: 2.0.0
+  description: 'Amounts are strings of integer minor units ("10050" is 100.50 USD, "452" is 452 JPY). A simulation: not a production banking integration, and all
+    data is synthetic. Errors are {"error": "<code>"}, sometimes with detail fields. Every response carries an X-Correlation-ID header, echoing the request''s if
+    one was sent. The framework validates real responses against this file (framework/verifiers/contract.ts).'
+servers:
+- url: http://127.0.0.1:4010
+security:
+- bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Same key and body acts once. Same key with a different body is 409.
+  schemas:
+    Minor:
+      type: string
+      pattern: ^\d+$
+      example: '10050'
+    Currency:
+      type: string
+      enum:
+      - USD
+      - EUR
+      - PHP
+      - INR
+      - JPY
+      - KWD
+      - GBP
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          pattern: ^[a-z0-9_]+$
+        detail: {}
+        field:
+          type: string
+        declineCode:
+          type: string
+        retryable:
+          type: boolean
+        attemptsLeft:
+          type: integer
+        status:
+          type: string
+      additionalProperties: false
+      description: detail, field, declineCode, retryable, attemptsLeft and status appear only on the errors that need them.
+    Quote:
+      type: object
+      properties:
+        id:
+          type: string
+        from:
+          $ref: '#/components/schemas/Currency'
+        to:
+          $ref: '#/components/schemas/Currency'
+        rate:
+          type: string
+          pattern: ^\d+(\.\d+)?$
+          description: A string, never a JSON number.
+        sourceAmount:
+          $ref: '#/components/schemas/Minor'
+        sourceDebit:
+          $ref: '#/components/schemas/Minor'
+        targetCredit:
+          $ref: '#/components/schemas/Minor'
+        fee:
+          type: object
+          properties:
+            amount:
+              $ref: '#/components/schemas/Minor'
+            currency:
+              $ref: '#/components/schemas/Currency'
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - QUOTED
+          - USED
+          - EXPIRED
+        rateType:
+          type: string
+          enum:
+          - GUARANTEED
+          description: The rate and amounts are locked until expiresAt.
+        fundingMethod:
+          type: string
+          enum:
+          - BALANCE
+          - CARD
+          - BANK_TRANSFER
+        feeBreakdown:
+          type: array
+          description: TRANSFER_FEE and FUNDING_FEE. Their sum is fee.amount.
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              amount:
+                $ref: '#/components/schemas/Minor'
+              currency:
+                type: string
+      required:
+      - id
+      - status
+      - from
+      - to
+      - rate
+      - rateType
+      - sourceAmount
+      - sourceDebit
+      - targetCredit
+      - fee
+      - feeBreakdown
+      - fundingMethod
+      - expiresAt
+    RecipientInput:
+      type: object
+      required:
+      - name
+      - method
+      - currency
+      - country
+      description: Plus the fields the corridor's rail requires (see GET /v1/config). Any other field is refused.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 70
+        method:
+          type: string
+          enum:
+          - BANK
+          - WALLET
+          - CASH_PICKUP
+        currency:
+          type: string
+          enum:
+          - PHP
+          - INR
+          - GBP
+          - EUR
+        country:
+          type: string
+          enum:
+          - PH
+          - IN
+          - GB
+          - FR
+          - DE
+          - IE
+          - IT
+          - NL
+          - ES
+        bankCode:
+          type: string
+          description: PH BANK
+        ifsc:
+          type: string
+          description: IN BANK
+        iban:
+          type: string
+          description: EUR BANK (FR, DE, IE, IT, NL, ES)
+        sortCode:
+          type: string
+          description: GB BANK
+        accountNumber:
+          type: string
+          description: BANK
+        walletNumber:
+          type: string
+          description: PH WALLET
+        upiId:
+          type: string
+          description: IN WALLET
+        mobileNumber:
+          type: string
+          description: CASH_PICKUP
+    Recipient:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        method:
+          type: string
+        currency:
+          type: string
+        country:
+          type: string
+        corridorId:
+          type: string
+        accountMasked:
+          type: string
+          example: •••• 4567
+      required:
+      - id
+      - name
+      - method
+      - currency
+      - country
+      - corridorId
+      - accountMasked
+      additionalProperties: false
+    TransferInput:
+      type: object
+      required:
+      - quoteId
+      - recipientId
+      - sourceAmount
+      additionalProperties: false
+      properties:
+        quoteId:
+          type: string
+        recipientId:
+          type: string
+        sourceAmount:
+          $ref: '#/components/schemas/Minor'
+        reference:
+          type: string
+          maxLength: 35
+          pattern: ^[A-Za-z0-9 .,/-]*$
+        paymentMethodId:
+          type: string
+          description: Pay with this saved card.
+        fundingMethod:
+          type: string
+          enum:
+          - BALANCE
+          - CARD
+          - BANK_TRANSFER
+          description: Defaults to CARD when paymentMethodId is sent, otherwise BALANCE.
+    CardInput:
+      type: object
+      required:
+      - number
+      - expMonth
+      - expYear
+      - cvc
+      - holderName
+      additionalProperties: false
+      properties:
+        number:
+          type: string
+          description: One of the environment's test card numbers. Spaces and dashes are ignored. Real cards are refused.
+        expMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        expYear:
+          type: integer
+          example: 2030
+        cvc:
+          type: string
+          pattern: ^\d{3}$
+          description: Checked and discarded. Never stored or returned.
+        holderName:
+          type: string
+          description: Checked
+          then discarded. Never stored or returned.: null
+    PaymentMethod:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - CARD
+        brand:
+          type: string
+          enum:
+          - VISA
+          - MASTERCARD
+        last4:
+          type: string
+          pattern: ^\d{4}$
+        expMonth:
+          type: integer
+        expYear:
+          type: integer
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - brand
+      - last4
+      - expMonth
+      - expYear
+    Transfer:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+          - AWAITING_AUTHENTICATION
+          - AWAITING_FUNDS
+          - PROCESSING
+          - UNDER_REVIEW
+          - SENT_TO_PARTNER
+          - FAILED
+          - DELIVERED
+          - REFUNDED
+          - CANCELLED
+          - EXPIRED
+        payoutId:
+          type: string
+          nullable: true
+          description: Null until the transfer is handed to the partner.
+        payoutMethod:
+          type: string
+          enum:
+          - BANK
+          - WALLET
+          - CASH_PICKUP
+        fundingSource:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - BALANCE
+              - CARD
+              - BANK_TRANSFER
+            paymentMethodId:
+              type: string
+            brand:
+              type: string
+            last4:
+              type: string
+            bankReference:
+              type: string
+          required:
+          - type
+        nextAction:
+          type: object
+          description: three_d_secure while AWAITING_AUTHENTICATION; send_bank_transfer with reference, amount and payBy while AWAITING_FUNDS.
+        authentication:
+          type: object
+          properties:
+            flow:
+              type: string
+              enum:
+              - NOT_REQUESTED
+              - FRICTIONLESS
+              - CHALLENGE
+            result:
+              type: string
+              enum:
+              - AUTHENTICATED
+              - PENDING
+              - FAILED
+        statusInfo:
+          type: object
+          properties:
+            terminal:
+              type: boolean
+            cancellable:
+              type: boolean
+            overdue:
+              type: boolean
+          required:
+          - terminal
+          - cancellable
+          - overdue
+        expectedAvailability:
+          type: object
+          properties:
+            label:
+              type: string
+            expectedBy:
+              type: string
+              format: date-time
+        pickupReference:
+          type: string
+        investigation:
+          type: object
+          properties:
+            caseId:
+              type: string
+            status:
+              type: string
+            openedAt:
+              type: string
+              format: date-time
+        refundedTo:
+          type: string
+          enum:
+          - BALANCE
+          - CARD
+          - BANK_TRANSFER
+        refundReason:
+          type: string
+          enum:
+          - PAYOUT_FAILED
+          - REVIEW_REJECTED
+          - CANCELLED_BY_SENDER
+        feeBreakdown:
+          type: array
+          items:
+            type: object
+        rate:
+          type: string
+        rateType:
+          type: string
+          enum:
+          - GUARANTEED
+        sourceAmount:
+          $ref: '#/components/schemas/Minor'
+        sourceDebit:
+          $ref: '#/components/schemas/Minor'
+        sourceCurrency:
+          $ref: '#/components/schemas/Currency'
+        fee:
+          type: object
+        targetAmount:
+          $ref: '#/components/schemas/Minor'
+        targetCurrency:
+          $ref: '#/components/schemas/Currency'
+        refundedAmount:
+          $ref: '#/components/schemas/Minor'
+        failureReason:
+          type: string
+        reference:
+          type: string
+          nullable: true
+        recipient:
+          $ref: '#/components/schemas/TransferRecipient'
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+              at:
+                type: string
+                format: date-time
+              detail:
+                type: object
+                description: 'For REFUNDED: to, amount, currency, reason. For FAILED: reason.'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        quoteId:
+          type: string
+      required:
+      - id
+      - status
+      - createdAt
+      - updatedAt
+      - rate
+      - rateType
+      - sourceAmount
+      - sourceDebit
+      - sourceCurrency
+      - fee
+      - feeBreakdown
+      - targetAmount
+      - targetCurrency
+      - recipient
+      - payoutMethod
+      - reference
+      - payoutId
+      - timeline
+      - fundingSource
+      - expectedAvailability
+      - statusInfo
+    PayoutEvent:
+      type: object
+      required:
+      - eventId
+      - type
+      - payoutId
+      properties:
+        eventId:
+          type: string
+          description: Applied once. A repeat returns 200 with duplicate true.
+        type:
+          type: string
+          enum:
+          - payout.completed
+          - payout.failed
+        payoutId:
+          type: string
+        reason:
+          type: string
+    TransferRecipient:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        method:
+          type: string
+        country:
+          type: string
+        accountMasked:
+          type: string
+          pattern: •
+      required:
+      - id
+      - name
+      - method
+      - country
+      - accountMasked
+      additionalProperties: false
+    Balance:
+      type: object
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        available:
+          $ref: '#/components/schemas/Minor'
+      required:
+      - currency
+      - available
+      additionalProperties: false
+    LedgerEntry:
+      type: object
+      properties:
+        account:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        direction:
+          type: string
+          enum:
+          - DEBIT
+          - CREDIT
+        amount:
+          type: string
+          pattern: ^[1-9]\d*$
+          description: Always positive; direction carries the sign.
+        reference:
+          type: string
+      required:
+      - account
+      - currency
+      - direction
+      - amount
+      - reference
+      additionalProperties: false
+    Conversion:
+      type: object
+      required:
+      - id
+      - status
+      - sourceDebit
+      - targetCredit
+      - fee
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        sourceDebit:
+          $ref: '#/components/schemas/Minor'
+        targetCredit:
+          $ref: '#/components/schemas/Minor'
+        fee:
+          type: object
+paths:
+  /v1/fx/rates:
+    get:
+      security: []
+      summary: Currencies
+      decimals: null
+      rates and policy: null
+      responses:
+        '200':
+          description: OK
+  /v1/fx/quotes:
+    post:
+      summary: Price a conversion or transfer. Valid 60 seconds, usable once.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - from
+              - to
+              - sourceAmount
+              properties:
+                from:
+                  $ref: '#/components/schemas/Currency'
+                to:
+                  $ref: '#/components/schemas/Currency'
+                sourceAmount:
+                  $ref: '#/components/schemas/Minor'
+      responses:
+        '201':
+          description: Quote
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '422':
+          description: Validation error
+  /v1/recipients:
+    get:
+      summary: List recipients
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recipients:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recipient'
+                required:
+                - recipients
+    post:
+      summary: Add a recipient
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipientInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipient'
+        '409':
+          description: recipient_exists
+        '422':
+          description: Validation error
+  /v1/recipients/{id}:
+    delete:
+      summary: Remove a recipient. Past transfers keep their snapshot.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '404':
+          description: Not found or not yours
+  /v1/transfers:
+    get:
+      summary: List transfers
+      newest first: null
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transfers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transfer'
+                required:
+                - transfers
+    post:
+      summary: Send a quote to a recipient
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferInput'
+      responses:
+        '202':
+          description: Accepted. SENT_TO_PARTNER, UNDER_REVIEW or PROCESSING once paid; AWAITING_AUTHENTICATION for a card challenge; AWAITING_FUNDS for a bank transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          description: Missing Idempotency-Key
+        '402':
+          description: card_declined, with declineCode (generic_decline, insufficient_funds, expired_card, processing_error, authentication_failed, authentication_unavailable)
+            and retryable. Nothing is charged and the quote stays usable.
+        '404':
+          description: Quote, recipient or payment method not found, or not yours
+        '409':
+          description: quote_already_used
+          or the key was used with a different body: null
+        '422':
+          description: quote_expired, insufficient_funds, currency_mismatch, requote_required, invalid_funding_method, invalid_reference, unexpected_field
+  /v1/transfers/{id}:
+    get:
+      summary: One transfer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '404':
+          description: Not found or not yours
+  /v1/transfers/{id}/authenticate:
+    post:
+      summary: Answer the bank's 3-D Secure check
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+      responses:
+        '200':
+          description: Verified. The card is charged and the transfer moves on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '404':
+          description: Not found or not yours
+        '409':
+          description: not_awaiting_authentication
+        '422':
+          description: invalid_code, or authentication_failed with attemptsLeft and status. At zero attempts the transfer is CANCELLED.
+  /v1/payment-methods/cards:
+    post:
+      summary: Save a card as a token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardInput'
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+        '409':
+          description: card_exists
+        '422':
+          description: invalid_card_number, test_cards_only, invalid_expiry, card_expired, invalid_cvc, invalid_name, unexpected_field
+  /v1/payment-methods:
+    get:
+      summary: List saved cards
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paymentMethods:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentMethod'
+                required:
+                - paymentMethods
+  /v1/payment-methods/{id}:
+    delete:
+      summary: Remove a saved card
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '404':
+          description: Not found or not yours
+  /v1/transfers/{id}/cancel:
+    post:
+      summary: 'Sender cancels. Before payment: CANCELLED, nothing charged. After payment and before hand-off: REFUNDED in full.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Cancelled. Repeating the call returns the same result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '404':
+          description: Not found or not yours
+        '409':
+          description: not_cancellable
+  /v1/transfers/{id}/investigation:
+    post:
+      summary: Trace a transfer that is past its expected time. Moves no money.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Case opened
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '200':
+          description: Case already open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '409':
+          description: not_eligible
+  /v1/config:
+    get:
+      security: []
+      summary: Corridors, rail field rules, transfer state machine and the demo jurisdiction profile
+      responses:
+        '200':
+          description: OK
+  /v1/fx/quotes/{id}:
+    get:
+      summary: A quote and whether it is QUOTED
+      USED or EXPIRED: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '404':
+          description: Not found or not yours
+  /v1/ledger/reconciliation:
+    get:
+      summary: Debits against credits per currency and the net of each ledger account
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balanced:
+                    type: boolean
+                  currencies:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        currency:
+                          $ref: '#/components/schemas/Currency'
+                        debits:
+                          $ref: '#/components/schemas/Minor'
+                        credits:
+                          $ref: '#/components/schemas/Minor'
+                        balanced:
+                          type: boolean
+                      required:
+                      - currency
+                      - debits
+                      - credits
+                      - balanced
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        account:
+                          type: string
+                        currency:
+                          $ref: '#/components/schemas/Currency'
+                        net:
+                          type: string
+                          pattern: ^-?\d+$
+                      required:
+                      - account
+                      - currency
+                      - net
+                required:
+                - balanced
+                - currencies
+                - accounts
+  /v1/webhooks/payouts:
+    post:
+      security: []
+      summary: Payout result from the partner
+      parameters:
+      - name: X-Signature-Timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Unix seconds. Refused if more than 5 minutes from now.
+      - name: X-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Hex HMAC-SHA256 of "<timestamp>.<raw body>" with the shared secret
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutEvent'
+      responses:
+        '200':
+          description: Applied, duplicate, or ignored because the transfer is not awaiting a payout result
+        '400':
+          description: Body is not JSON
+        '401':
+          description: invalid_signature, or timestamp_out_of_tolerance
+        '404':
+          description: Unknown payout
+        '422':
+          description: Unknown event type
+  /v1/fx/conversions:
+    post:
+      summary: Convert between the caller's own balances
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Converted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversion'
+        '403':
+          description: accountId in the body is not the caller
+  /v1/fx/conversions/{id}/reversal:
+    post:
+      summary: Undo a conversion
+      fee included: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Reversed
+  /v1/accounts/{id}/balances:
+    get:
+      summary: Balances
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balances:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Balance'
+                required:
+                - balances
+        '403':
+          description: Another account's balances
+  /v1/ledger/entries:
+    get:
+      summary: The caller's double-entry ledger
+      parameters:
+      - name: reference
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LedgerEntry'
+                required:
+                - entries
+  /v1/test-data/accounts:
+    post:
+      security: []
+      summary: Test control. Create a funded account; returns accountId and token
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accountId:
+                    type: string
+                  token:
+                    type: string
+                required:
+                - accountId
+                - token
+                additionalProperties: false
+  /v1/test-data/settings:
+    post:
+      summary: Test control. payoutMode and fundingMode (auto, auto-fail, manual), dispatchMode (instant, hold), reviewMode (policy, always, never), fundingFeeBps
+      responses:
+        '200':
+          description: Current settings
+  /v1/test-data/transfers/{id}/simulate:
+    post:
+      summary: 'Test control. Plays the bank, reviewer, hand-off or partner: funds_received, funds_returned, review_approved, review_rejected, dispatch, payout_completed,
+        payout_failed'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '409':
+          description: invalid_state
+  /v1/test-data/fixtures:
+    get:
+      security: []
+      summary: Test fixtures. Test card numbers and the 3-D Secure test code
+      responses:
+        '200':
+          description: OK
+  /v1/test-data/clock:
+    post:
+      summary: Test control. Move this account's clock forward
+      responses:
+        '200':
+          description: OK
+  /v1/test-data/rates:
+    post:
+      summary: Test control. Change a rate for this account
+      responses:
+        '200':
+          description: OK
+  /v1/accounts/{id}/balances/{currency}:
+    get:
+      summary: One balance
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: currency
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Currency'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+        '403':
+          description: Another account's balance
+x-common-errors:
+- 400
+- 401
+- 404
+- 409
+- 422

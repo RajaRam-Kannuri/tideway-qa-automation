@@ -1,0 +1,10 @@
+{
+  "secrets": [
+    { "name": "bearer token", "pattern": "(Bearer\\s+)[A-Za-z0-9_.-]+", "replacement": "$1‹redacted›" },
+    { "name": "access token", "pattern": "tok_[a-z0-9]{24}", "replacement": "tok_‹redacted›" },
+    { "name": "webhook secret", "pattern": "whsec_[A-Za-z0-9_]{8,}", "replacement": "whsec_‹redacted›" }
+  ],
+  "cardNumbers": "(?<![\\d])[2-6](?:[ -]?\\d){11,18}(?![\\d])",
+  "secretKeys": ["token", "authorization", "cvc", "holdername", "x-signature"],
+  "identifierKeys": ["number", "iban", "accountnumber", "walletnumber", "mobilenumber", "upiid", "sortcode"]
+}

@@ -1,0 +1,34 @@
+name: publish-evidence
+description: Redact, scan, summarise and upload the run's artifacts. The upload step is never reached if the scan finds a secret.
+# Folders come from the job's TEST_RESULTS_DIR and REPORTS_DIR (the same variables src/lib/settings.ts reads), retention
+# from ARTIFACT_RETENTION_DAYS (set in .github/workflows/ci.yml).
+inputs:
+  name:
+    description: Artifact name
+    required: true
+  summary:
+    description: Markdown file appended to the job summary (default <REPORTS_DIR>/summary.md)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Redact tokens and payment data from artifacts
+      shell: bash
+      run: npm run -s artifacts:redact
+    - name: Scan artifacts for surviving secrets (fails the job before upload)
+      shell: bash
+      run: npm run -s artifacts:scan
+    - name: Job summary (failures with amounts and timelines, known defects, contract coverage)
+      shell: bash
+      env:
+        SUMMARY_FILE: ${{ inputs.summary || format('{0}/summary.md', env.REPORTS_DIR) }}
+      run: '[ -f "$SUMMARY_FILE" ] && cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY" || true'
+    - name: Upload redacted evidence
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.name }}-evidence
+        path: |
+          ${{ env.TEST_RESULTS_DIR }}/
+          ${{ env.REPORTS_DIR }}/
+        retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+        if-no-files-found: ignore

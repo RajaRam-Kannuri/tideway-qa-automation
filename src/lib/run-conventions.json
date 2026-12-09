@@ -1,0 +1,12 @@
+{
+  "$comment": "Names shared by TypeScript (src/lib/settings.ts, src/lib/known-defect.ts, playwright.config.ts) and the plain-Node scripts (scripts/*.mjs) that cannot import TypeScript. Change a name here and every side follows.",
+  "outputDirs": { "reports": "reports", "testResults": "test-results", "planted": "planted" },
+  "reportFiles": { "html": "html", "junit": "junit.xml", "json": "results.json", "summary": "summary.md", "run": "run.json" },
+  "tags": { "knownDefect": "@known-defect:", "planted": "@planted:" },
+  "projects": { "unit": "unit", "setup": "setup", "api": "api", "e2e": "e2e", "smoke": "smoke" },
+  "browsers": {
+    "default": "chromium",
+    "devices": { "chromium": "Desktop Chrome", "firefox": "Desktop Firefox", "webkit": "Desktop Safari" }
+  },
+  "redactionRules": "src/data/redaction-rules.json"
+}

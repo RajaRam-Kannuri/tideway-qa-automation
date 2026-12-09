@@ -1,0 +1,134 @@
+# GitHub equivalent of .gitlab-ci.yml (the primary pipeline). NOT YET RUN on GitHub Actions.
+# Black-box: never checks out, builds or starts Tideway; tests the instance at vars.TIDEWAY_BASE_URL.
+# Repository variables: TIDEWAY_BASE_URL, TIDEWAY_CONTRACT_URL (required), TIDEWAY_STANDALONE_URL, TIDEWAY_TEST_ENV,
+# BROWSER, REPEAT_EACH, ARTIFACT_RETENTION_DAYS (optional). Secret: TIDEWAY_WEBHOOK_SECRET (required).
+# The build label in evidence is the branch or tag and commit. Every other setting has a default: see .env.example.
+#
+#   pull_request      verify (typecheck, lint, unit tests incl. framework, golden is current) → smoke
+#   push to main      verify → full regression
+#   nightly           stability: every live test REPEAT_EACH times (default 5), no retries
+#   manual            planted-defect proof: stable URL + "defect=url" pairs; or a regression against any base_url
+#   after a deploy    Tideway's pipeline sends a repository_dispatch event "tideway-deployed" with
+#                     client_payload {"base_url": ..., "contract_url": ... (optional)}: verify → full regression against
+#                     the instance just deployed. Payload values override the repository variables. See README "CI/CD".
+name: tideway-qa
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+  repository_dispatch:
+    types: [tideway-deployed]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Run the full regression against this Tideway URL (empty: no regression unless a proof is requested)'
+        default: ''
+      stable_url:
+        description: 'Planted-defect proof: URL of the stable instance (empty skips the proof)'
+        default: ''
+      planted:
+        description: 'Planted-defect proof: space-separated defect=url pairs, e.g. "refund-no-fee=https://tw-planted-1.example"'
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # A deploy event or a manual run may name the instance; otherwise the repository variables apply.
+  BASE_URL: ${{ github.event.client_payload.base_url || inputs.base_url || vars.TIDEWAY_BASE_URL }}
+  CONTRACT_URL: ${{ github.event.client_payload.contract_url || vars.TIDEWAY_CONTRACT_URL }}
+  STANDALONE_PAGE: ${{ vars.TIDEWAY_STANDALONE_URL }}
+  WEBHOOK_SECRET: ${{ secrets.TIDEWAY_WEBHOOK_SECRET }}
+  TEST_ENV: ${{ vars.TIDEWAY_TEST_ENV }}
+  TIDEWAY_BUILD_LABEL: ${{ github.ref_name }}@${{ github.sha }}
+  BROWSER: ${{ vars.BROWSER }}
+  REPEAT_EACH: ${{ vars.REPEAT_EACH }}
+  # Output folders (src/lib/settings.ts reads the same variables). Report file names: src/lib/run-conventions.json.
+  REPORTS_DIR: reports
+  TEST_RESULTS_DIR: test-results
+  ARTIFACT_RETENTION_DAYS: ${{ vars.ARTIFACT_RETENTION_DAYS || 14 }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run verify
+      - name: Golden values are current
+        run: python3 scripts/golden.py | diff - src/data/golden.ts
+
+  smoke:
+    if: github.event_name == 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci && node scripts/install-browser.mjs --with-deps
+      - run: npm run test:smoke
+      - if: always()
+        uses: ./.github/actions/publish-evidence
+        with: { name: smoke }
+
+  regression:
+    if: github.event_name == 'push' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.base_url != '')
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci && node scripts/install-browser.mjs --with-deps
+      - run: npm run test:regression
+      - if: always()
+        uses: ./.github/actions/publish-evidence
+        with: { name: regression }
+
+  stability:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci && node scripts/install-browser.mjs --with-deps
+      - run: npm run test:stability
+      - if: always()
+        uses: ./.github/actions/publish-evidence
+        with: { name: stability }
+
+  planted-defects:
+    if: github.event_name == 'workflow_dispatch' && inputs.stable_url != '' && inputs.planted != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Stable must pass; each planted instance must fail for its intended reason
+        env:
+          STABLE: ${{ inputs.stable_url }}
+          PLANTED: ${{ inputs.planted }}
+        run: |
+          args=()
+          for pair in $PLANTED; do args+=(--planted "$pair"); done
+          node scripts/planted-defects.mjs --stable "$STABLE" "${args[@]}"
+      - if: always()
+        uses: ./.github/actions/publish-evidence
+        with: { name: planted-defects, summary: '${{ env.REPORTS_DIR }}/planted/summary.md' }

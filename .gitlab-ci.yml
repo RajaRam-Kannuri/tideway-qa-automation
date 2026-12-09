@@ -1,0 +1,146 @@
+# Tideway QA pipeline (primary). NOT YET RUN on a GitLab runner. Every command passes locally, and the verify job's
+# commands pass inside this pipeline's own image (Linux); the pipeline itself is unproven until its first run.
+#
+# Black-box: this pipeline never clones, builds or starts Tideway. It tests the instance your team already runs.
+# CI/CD variables:
+#   TIDEWAY_BASE_URL         instance under test (must run in fixed-rate mode; the setup project checks)   required
+#   TIDEWAY_CONTRACT_URL     where its OpenAPI contract is (URL or repo file path; may use ${BASE_URL})     required
+#   TIDEWAY_WEBHOOK_SECRET   payout-partner webhook secret (masked)                                         required
+#   TIDEWAY_STANDALONE_URL   URL of the single-file HTML build; the smoke project (tests/smoke) runs only when set   optional
+#   TIDEWAY_TEST_ENV         sandbox | remote (default sandbox)                                             optional
+#   REPEAT_EACH              stability job: how many times each live test runs (default 5)                 optional
+#   PLANTED                  for the manual planted-defect job: space-separated "defect=url" pairs
+#   STABLE_URL               for the manual planted-defect job: the stable instance
+# The build label in evidence is the commit ref and short SHA. Every other setting has a default: see .env.example.
+#
+#   merge request   verify (typecheck, lint, unit tests incl. framework, golden is current, image matches) → smoke
+#   main            verify → full regression
+#   schedule        stability: every live test REPEAT_EACH times, no retries; flaky = fail
+#   manual          planted-defect proof against instances the product team provides
+#   after a deploy  Tideway's own pipeline triggers this one (multi-project `trigger:` or the pipeline trigger API),
+#                   passing TIDEWAY_BASE_URL (and TIDEWAY_CONTRACT_URL if it moved): verify → full regression against
+#                   the instance just deployed. Trigger variables override the project's, so the same pipeline tests
+#                   whichever environment was deployed. See README "CI/CD".
+#
+# Every test job redacts its output (TEST_RESULTS_DIR and REPORTS_DIR), then scans it, inside the job script: if a
+# secret survives, both folders are deleted and the job fails, so nothing is uploaded. after_script repeats the scan as
+# a safety net for a job that timed out or was cancelled before reaching it.
+stages: [verify, test, nightly]
+
+image: mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
+
+variables:
+  # The CI image's Playwright. Must equal @playwright/test in package.json: the verify job fails if they differ.
+  PLAYWRIGHT_VERSION: '1.65.2'
+  # How long uploaded evidence is kept (artifacts:expire_in takes this value through the YAML anchor).
+  ARTIFACT_RETENTION: &artifact-retention 14 days
+  BASE_URL: $TIDEWAY_BASE_URL
+  CONTRACT_URL: $TIDEWAY_CONTRACT_URL
+  WEBHOOK_SECRET: $TIDEWAY_WEBHOOK_SECRET
+  STANDALONE_PAGE: $TIDEWAY_STANDALONE_URL
+  TEST_ENV: $TIDEWAY_TEST_ENV
+  TIDEWAY_BUILD_LABEL: $CI_COMMIT_REF_NAME@$CI_COMMIT_SHORT_SHA
+  # Output folders (src/lib/settings.ts reads the same variables). Report file names: src/lib/run-conventions.json.
+  REPORTS_DIR: reports
+  TEST_RESULTS_DIR: test-results
+  npm_config_cache: $CI_PROJECT_DIR/.npm
+
+default:
+  interruptible: true
+  cache:
+    key: { files: [package-lock.json] }
+    paths: [.npm/]
+  before_script:
+    - npm ci --prefer-offline
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "trigger" || $CI_PIPELINE_SOURCE == "api"
+
+# The redact-and-scan gate, run from each test job's script (`!reference [.publish-evidence, script]`) so a found
+# secret fails the job. SUMMARY_FILE is the Markdown printed at the end of the log.
+.publish-evidence:
+  script:
+    - npm run -s artifacts:redact || true
+    - 'npm run -s artifacts:scan || { echo "Secret found in artifacts: removing them so nothing is uploaded"; rm -rf "$TEST_RESULTS_DIR" "$REPORTS_DIR"; exit 1; }'
+    - '[ -f "$SUMMARY_FILE" ] && cat "$SUMMARY_FILE" || true'
+
+.evidence: &evidence
+  variables:
+    SUMMARY_FILE: $REPORTS_DIR/summary.md
+  after_script:
+    # Safety net only (an after_script failure cannot fail the job): delete anything a scan still flags before upload.
+    - 'npm run -s artifacts:scan >/dev/null 2>&1 || rm -rf "$TEST_RESULTS_DIR" "$REPORTS_DIR"'
+  artifacts:
+    when: always
+    expire_in: *artifact-retention
+    paths: [$TEST_RESULTS_DIR/, $REPORTS_DIR/]
+    reports:
+      # A pattern, not $REPORTS_DIR: GitLab documents variable expansion for artifacts:paths but not for
+      # artifacts:reports. The file name comes from src/lib/run-conventions.json (reportFiles.junit).
+      junit: '**/junit.xml'
+
+verify:
+  stage: verify
+  script:
+    - node scripts/check-playwright-version.mjs "$PLAYWRIGHT_VERSION"
+    - npm run verify
+
+golden-is-current:
+  stage: verify
+  image: python:3.12-slim
+  before_script: []
+  script:
+    - python3 scripts/golden.py | diff - src/data/golden.ts
+
+smoke:
+  stage: test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  <<: *evidence
+  script:
+    - status=0; npm run test:smoke || status=$?
+    - !reference [.publish-evidence, script]
+    - exit $status
+
+regression:
+  stage: test
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
+    - if: $CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "trigger" || $CI_PIPELINE_SOURCE == "api"
+  <<: *evidence
+  script:
+    - status=0; npm run test:regression || status=$?
+    - !reference [.publish-evidence, script]
+    - exit $status
+
+stability:
+  stage: nightly
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  timeout: 30m
+  <<: *evidence
+  script:
+    - status=0; npm run test:stability || status=$?
+    - !reference [.publish-evidence, script]
+    - exit $status
+
+planted-defects:
+  stage: nightly
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web" && $PLANTED && $STABLE_URL
+      when: manual
+      allow_failure: false
+  timeout: 30m
+  <<: *evidence
+  variables:
+    SUMMARY_FILE: $REPORTS_DIR/planted/summary.md
+  script:
+    - args=(); for pair in $PLANTED; do args+=(--planted "$pair"); done
+    - status=0; node scripts/planted-defects.mjs --stable "$STABLE_URL" "${args[@]}" || status=$?
+    - !reference [.publish-evidence, script]
+    - exit $status

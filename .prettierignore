@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+reports/
+src/data/openapi.pinned.yaml
+src/data/golden.ts
+package-lock.json
