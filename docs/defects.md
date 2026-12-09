@@ -62,7 +62,6 @@ An open defect is never hidden with `test.skip` or with a bare `test.fail()`. It
 3. **Any other failure is a real failure.** It reads "failed, but not with the documented symptom … The defect changed or something else broke".
 4. **A fix is never silent.** If `correct` passes, the test fails with "TW-xxx no longer reproduces. Confirm the fix, then remove knownDefect() so this becomes a regular regression test." Closing a defect is a deliberate act, and the test becomes a normal regression test.
 5. **A new contract break is not absorbed.** If a response in a known-defect test violates the published contract (and the test has not claimed that violation with `contract.waive(...)`), the `http` fixture ([src/fixtures/api.fixture.ts](../src/fixtures/api.fixture.ts)) turns the expected failure back into a real one, and the reporter lists the defect as "changed: new contract violation".
-5. **A new contract break is not absorbed.** If a response in a known-defect test violates the published contract (and the test has not claimed that violation with `contract.waive(...)`), the `http` fixture ([src/fixtures/api.fixture.ts](../src/fixtures/api.fixture.ts)) turns the expected failure back into a real one, and the reporter lists the defect as "changed: new contract violation".
 
 These tests are tagged `@known-defect`. `scripts/planted-defects.mjs` excludes them with `--grep-invert @known-defect`, so an open product defect never counts as a planted defect being caught.
 

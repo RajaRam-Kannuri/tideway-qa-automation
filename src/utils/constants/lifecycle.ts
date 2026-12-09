@@ -51,7 +51,6 @@ export const REFUND_REASONS = {
   reviewRejected: 'REVIEW_REJECTED',
   cancelledBySender: 'CANCELLED_BY_SENDER',
 } as const;
-export type RefundReason = (typeof REFUND_REASONS)[keyof typeof REFUND_REASONS];
 
 /**
  * Transfer.timeline[].status values. The contract types it as a free string; this set is what the tests observe.
@@ -75,7 +74,6 @@ export const TIMELINE_EVENTS = {
   cancelled: 'CANCELLED', // tests
   refunded: 'REFUNDED', // tests
 } as const;
-export type TimelineStatus = (typeof TIMELINE_EVENTS)[keyof typeof TIMELINE_EVENTS];
 
 /** Transfer.authentication.flow and .result. Contract: components.schemas.Transfer.authentication enums. */
 export const AUTH_FLOW = { notRequested: 'NOT_REQUESTED', frictionless: 'FRICTIONLESS', challenge: 'CHALLENGE' } as const;

@@ -73,11 +73,6 @@ export async function sendFunded(c: TidewayCustomer, spec: SendSpec = {}): Promi
   return { ...s, transfer };
 }
 
-/** The customer's bank transfer arrives; a no-op for other methods, so table-driven tests call it for every row. */
-export function fundIfBankTransfer(c: TidewayCustomer, t: Transfer, expected: ExpectedQuote): Promise<Transfer> {
-  return t.fundingSource.type === 'BANK_TRANSFER' ? fundingStrategy('BANK_TRANSFER').complete(c, t, expected) : Promise.resolve(t);
-}
-
 /** Plays a third party (bank, reviewer, hand-off, partner) and returns the transfer after it. */
 export async function simulate(c: TidewayCustomer, id: string, event: SimulatedEvent, reason?: string): Promise<Transfer> {
   return (await c.sandbox.simulate(id, event, reason)).expect(200, `simulate ${event}`);

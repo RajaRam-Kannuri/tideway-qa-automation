@@ -78,5 +78,3 @@ export const ERROR = {
   payoutNotFound: 'payout_not_found', // contract: POST /v1/webhooks/payouts 404 "Unknown payout"; tests
   forbidden: 'forbidden', // contract: 403 on /v1/accounts/{id}/balances[/{currency}] and POST /v1/fx/conversions; tests
 } as const;
-
-export type ErrorCode = (typeof ERROR)[keyof typeof ERROR];

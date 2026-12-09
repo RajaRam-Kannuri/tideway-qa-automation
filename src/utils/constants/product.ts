@@ -21,12 +21,10 @@ export const DAY = 24 * HOUR;
 /** The partner webhook's replay window. Contract: X-Signature-Timestamp "Refused if more than 5 minutes from now". */
 export const WEBHOOK_TOLERANCE_MS = 5 * MIN;
 
-/** Recipient name length. Contract: RecipientInput.name minLength 2, maxLength 70. */
-export const RECIPIENT_NAME_MIN_LENGTH = 2;
+/** Contract: RecipientInput.name maxLength. */
 export const RECIPIENT_NAME_MAX_LENGTH = 70;
 /** Transfer reference. Contract: TransferInput.reference maxLength 35, pattern ^[A-Za-z0-9 .,/-]*$. */
 export const REFERENCE_MAX_LENGTH = 35;
-export const REFERENCE_PATTERN = /^[A-Za-z0-9 .,/-]*$/;
 
 /**
  * Failed card saves one account makes in a row in the card-testing test. Not from the contract (it names no limit): card

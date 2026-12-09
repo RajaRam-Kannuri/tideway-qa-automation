@@ -76,6 +76,8 @@ Five open defects are rated `blocker` in [src/data/known-defects.ts](src/data/kn
 package.json, playwright.config.ts, tsconfig.json
 .env (local, git-ignored), .env.example
 README.md, AGENTS.md, CLAUDE.md
+.claude/        the AI agent layer: agents/, commands/, skills/, hooks/, settings.json (see "AI agents" below)
+.mcp.json       the Playwright MCP server, for agents to look at the live page
 src/
   pages/        page objects: BasePage, AppPage, SendMoneyPage, BalancesPage, ActivityPage, ConvertPage
   components/   parts of pages: BaseComponent, AmountStep, RecipientForm, CardForm, ReviewAndPay,
@@ -181,6 +183,31 @@ A planted defect is a deliberate bug in a separately started Tideway instance. `
 - **Funding method**: a `FundingStrategy` in `src/helpers/funding/`, registered in `index.ts`; the lifecycle and refund tables iterate over every registered strategy.
 - **Environment**: implement `EnvironmentDriver`, select it with `TEST_ENV`, and tag tests that need a control it lacks (`@needs:clock`) rather than weakening them.
 - **Another product**: `src/lib`, `src/utils/money`, `BasePage` and `BaseComponent` carry over unchanged.
+
+### AI agents
+
+`.claude/` turns the rules in [AGENTS.md](AGENTS.md) into a working team for Claude Code. The commands run common authoring, diagnosis and review workflows.
+
+| Command | What it does | Agents and skills it uses |
+|---|---|---|
+| `/bootstrap` | First-time setup: Node version, browsers, `.env` names (never values), Tideway reachable and on fixed rates, `npm run verify` | |
+| `/plan-tests <feature>` | A test plan mapped to the risks in the matrix, listing what exists and what must be added | `test-planner` |
+| `/generate-tests <plan>` | Writes the tests, API and browser in parallel, then proves them with `--repeat-each=3` | `api-test-author`, `ui-test-author`; skills `create-api-test`, `create-ui-test`, `create-page-object`, `create-api-service`, `create-factory` |
+| `/heal-tests [file]` | Runs, then sorts each failure into test bug, timing assumption, product defect or environment, and fixes only the first two | `test-healer`, `defect-recorder` |
+| `/record-defect <test>` | Wraps the one reproducing assertion in `knownDefect`, registers TW-xxx, writes the evidence | `defect-recorder`; skill `record-known-defect` |
+| `/audit-pr [base]` | Reviews a diff against the six rules and the Definition of done | `pr-auditor` |
+| `/trace-coverage` | Contract operations, status codes and risks without a test; stale matrix links | `coverage-tracer` |
+| `/validate-selectors` | Role, label and text locators only; checks them against the live page | Playwright MCP |
+| `/stability [n]` | `--repeat-each=n`; any flaky test goes to the healer | `test-healer` |
+| `/full-pipeline` | Static checks, full suite with preflight, redaction, scan and release decision | |
+
+**Hooks** ([.claude/hooks/](.claude/hooks/)) check matching Claude Code tool calls:
+
+- `guard-black-box.mjs` checks explicit product-source paths and common direct `.env` reads.
+- `guard-test-rules.mjs` refuses an edit that adds `waitForTimeout`, `setTimeout`, `test.skip`, `.only`, a bare `test.fail()` or retries.
+- `check-edited-file.mjs` lints and format-checks edited TypeScript and script files in its configured scope and hands problems straight back to the agent.
+
+Healing never weakens a test. A failure the product causes becomes a known defect with evidence, never a loosened assertion.
 
 ## What a test looks like
 

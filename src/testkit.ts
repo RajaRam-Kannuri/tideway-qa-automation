@@ -59,5 +59,5 @@ export { IDEMPOTENCY_KEY_PREFIX, idempotencyHeader, newIdempotencyKey } from './
 export { CAPABILITIES, type Capability } from './helpers/environment/tideway-environment';
 export { needsTag } from './helpers/environment/driver';
 export { type ProgressStep, type SummaryTerm } from './pages/SendMoneyPage';
-export { HEADLINES, type Headline } from './components/TransferStatus';
+export { HEADLINES } from './components/TransferStatus';
 export { CARD_FIELDS, SENSITIVE_CARD_FIELDS, type CardField } from './components/CardForm';

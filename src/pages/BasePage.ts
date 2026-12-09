@@ -38,8 +38,4 @@ export abstract class BasePage {
   alert(): Locator {
     return this.page.getByRole('alert').filter({ hasText: /\S/ });
   }
-
-  async expectHeading(name: string | RegExp): Promise<void> {
-    await expect(this.page.getByRole('heading', { name })).toBeVisible();
-  }
 }

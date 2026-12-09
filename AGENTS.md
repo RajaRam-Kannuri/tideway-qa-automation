@@ -66,6 +66,7 @@ A black-box test automation framework for the Tideway money transfer product, bu
 | A pure utility (no Playwright, no other `src/` imports) | `src/utils/` | `hmacSignature`, `escapeRegExp`, `Money` |
 | A check that must pass before product tests run | `scripts/global-setup.ts` (the `setup` project), with the check itself in `src/helpers/environment/preflight.ts` | Tideway reachable, fixed rates |
 | Something tests need | export it from `src/testkit.ts` | |
+| An AI agent, slash command, skill or guard hook | `.claude/agents/`, `.claude/commands/`, `.claude/skills/<name>/SKILL.md`, `.claude/hooks/` (wired in `.claude/settings.json`) | `test-healer`, `/heal-tests`, `create-api-test` |
 
 There is no `playwright/.auth` folder: every test creates its own sandbox customer through the API, so there is no shared login to store. There is no global teardown either: sandbox customers belong to one test, so there is nothing to clean up.
 

@@ -93,7 +93,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci && node scripts/install-browser.mjs --with-deps
-      - run: npm run test:regression
+      - run: npm test
       - if: always()
         uses: ./.github/actions/publish-evidence
         with: { name: regression }

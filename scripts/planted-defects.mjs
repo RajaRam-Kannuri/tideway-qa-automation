@@ -6,7 +6,7 @@
 //   node scripts/planted-defects.mjs --stable <stable-url> --planted refund-no-fee=<planted-url>
 //   node scripts/planted-defects.mjs --stable URL --planted float=URL1 --planted dupe=URL2 ...
 //   env equivalent: STABLE_URL and PLANTED_URL (for the defect named by --planted-defect, or the default one)
-//   e.g. STABLE_URL=https://tideway-stable.example PLANTED_URL=https://tideway-planted.example npm run demo:planted
+//   With STABLE_URL and PLANTED_URL set, run npm run planted.
 //
 // For each planted defect:
 //   1. the targeted tests run against the STABLE instance: they must all pass (the baseline)

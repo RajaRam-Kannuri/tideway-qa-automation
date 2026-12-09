@@ -35,6 +35,7 @@ test.beforeAll(async () => {
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
+
 test.afterAll(async () => {
   await new Promise(r => server.close(r));
 });

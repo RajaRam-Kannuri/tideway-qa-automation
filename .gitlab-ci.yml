@@ -114,7 +114,7 @@ regression:
     - if: $CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "trigger" || $CI_PIPELINE_SOURCE == "api"
   <<: *evidence
   script:
-    - status=0; npm run test:regression || status=$?
+    - status=0; npm test || status=$?
     - !reference [.publish-evidence, script]
     - exit $status
 

@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { test, expect } from '@playwright/test';
 import { ContractValidator, normalisePath } from '@tideway/lib/contract/validator';
@@ -12,8 +11,9 @@ import { lintOpenApi } from '@tideway/lib/contract/lint';
 const ID_PATTERN = /\/[a-z]+_[A-Za-z0-9_]+/g;
 const SPEC = fs.readFileSync(path.join(__dirname, 'fixtures', 'petstore.yaml'), 'utf8');
 const pet = { id: 'pet_1', name: 'Rex', price: '1000', tag: null };
-const validator = () =>
-  new ContractValidator(SPEC, { errorSchema: 'Error', commonErrors: [400, 404], isUnknownRoute: (s, b: any) => s === 404 && b?.error === 'not_found' });
+const isUnknownRoute = (status: number, body: unknown) =>
+  status === 404 && typeof body === 'object' && body !== null && 'error' in body && body.error === 'not_found';
+const validator = () => new ContractValidator(SPEC, { errorSchema: 'Error', commonErrors: [400, 404], isUnknownRoute });
 
 test('accepts a response that matches, including OpenAPI 3.0 nullable', () => {
   expect(validator().check('POST', '/v1/pets', 201, pet)).toEqual({ operation: 'POST /v1/pets', documentedStatus: true, violations: [] });
@@ -40,14 +40,14 @@ test('error bodies must match the error schema, on documented and common statuse
 });
 
 test('undocumented operations and statuses are reported to coverage, not failed', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-'));
+  const dir = test.info().outputPath();
   const contractFile = path.join(dir, 'contract.yaml');
   fs.writeFileSync(contractFile, SPEC);
   fs.mkdirSync(path.join(dir, 'observed'));
   const v = new ContractValidator(SPEC, {
     commonErrors: [400],
     idPathPattern: ID_PATTERN,
-    isUnknownRoute: (s, b: any) => s === 404 && b?.error === 'not_found',
+    isUnknownRoute,
     observedFile: path.join(dir, 'observed', 'w0.jsonl'),
   });
   expect(v.check('POST', '/v1/pets', 418, { error: 'teapot' })).toMatchObject({ documentedStatus: false, violations: [] });

@@ -1,4 +1,4 @@
-import { expect, Locator } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { BaseComponent } from './BaseComponent';
 
 /**
@@ -13,17 +13,12 @@ export const HEADLINES = {
   couldNotBeDelivered: 'This transfer could not be delivered',
   paymentNotCompleted: 'Payment not completed',
 } as const;
-export type Headline = keyof typeof HEADLINES;
 
 /** A transfer after payment: the status headline, its timeline and the receipt. */
 export class TransferStatus extends BaseComponent {
   /** The one visible level-2 heading in the main region once a transfer is shown. */
   headline(): Locator {
     return this.root.getByRole('main').getByRole('heading', { level: 2 }).filter({ visible: true }).first();
-  }
-  /** The headline reads exactly HEADLINES[outcome]. Pass `timeout` only for a change the page notices on its own. */
-  async expectHeadline(outcome: Headline, options: { message?: string; timeout?: number } = {}): Promise<void> {
-    await expect(this.headline(), options.message).toHaveText(HEADLINES[outcome], { timeout: options.timeout });
   }
   timeline(): Locator {
     return this.root.getByRole('list', { name: 'Transfer timeline' });
