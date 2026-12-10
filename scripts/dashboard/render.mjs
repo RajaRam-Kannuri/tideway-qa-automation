@@ -73,6 +73,13 @@ function xLabels(history, x, plotH) {
     .join('');
 }
 
+/**
+ * SVG coordinates rounded to 0.1 px. Besides smaller markup, this matters for safety: a raw float such as
+ * 433.66666666666663 holds a long digit run that can pass the Luhn check, and the secret scan that runs over the
+ * published site would then "redact" a chart coordinate and break the drawing.
+ */
+const tidySvg = svg => svg.replace(/\d+\.\d{2,}/g, m => String(Math.round(Number(m) * 10) / 10));
+
 function trendChart(history) {
   const plotW = CHART.width - CHART.left - CHART.right;
   const plotH = CHART.height - CHART.top - CHART.bottom;
@@ -94,10 +101,10 @@ function trendChart(history) {
       return `<g class="bar"><title>${esc(tip)}</title><rect class="hit" x="${CHART.left + slot * i}" y="${CHART.top}" width="${slot}" height="${plotH}"/>${seg(c.passed, 's-pass')}${seg(c.knownDefects, 's-known')}${seg(c.unexpected, 's-bad')}</g>`;
     })
     .join('');
-  return `<svg class="chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-labelledby="trend-title trend-desc">
+  return tidySvg(`<svg class="chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-labelledby="trend-title trend-desc">
 <title id="trend-title">Outcomes per run</title><desc id="trend-desc">Stacked bars for the last ${history.length} runs: passed, known defects and unexpected failures. The history table below lists the same numbers.</desc>
 <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="s-bad-fill"/><line x1="0" y1="0" x2="0" y2="6" class="hatch-line"/></pattern></defs>
-${yAxis(max, v => String(Math.round(v)), plotH)}${bars}${xLabels(history, x, plotH)}</svg>`;
+${yAxis(max, v => String(Math.round(v)), plotH)}${bars}${xLabels(history, x, plotH)}</svg>`);
 }
 
 function durationChart(history) {
@@ -117,9 +124,9 @@ function durationChart(history) {
         `<g class="point"><title>${esc(`${formatTime(r.timestamp)} · ${shortSha(r.commit) || 'no commit'} · ${formatDuration(r.durationMs)}`)}</title><circle class="hit" cx="${x(i)}" cy="${y(r)}" r="10"/><circle class="dot" cx="${x(i)}" cy="${y(r)}" r="4"/></g>`,
     )
     .join('');
-  return `<svg class="chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-labelledby="dur-title dur-desc">
+  return tidySvg(`<svg class="chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-labelledby="dur-title dur-desc">
 <title id="dur-title">Run duration</title><desc id="dur-desc">Wall-clock duration of each of the last ${history.length} runs. The history table below lists the same numbers.</desc>
-${yAxis(max, tick, plotH)}<path class="line" d="${path}"/>${points}${xLabels(history, x, plotH)}</svg>`;
+${yAxis(max, tick, plotH)}<path class="line" d="${path}"/>${points}${xLabels(history, x, plotH)}</svg>`);
 }
 
 // ------------------------------------------------------------------------------------------------ sections

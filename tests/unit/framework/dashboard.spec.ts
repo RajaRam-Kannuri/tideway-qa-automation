@@ -1,6 +1,8 @@
+import path from 'path';
 import { test, expect } from '@playwright/test';
 import CONVENTIONS from '@tideway/lib/run-conventions.json';
 import { defineDefects } from '@tideway/lib/known-defect';
+import { loadRedactor } from '@tideway/lib/redaction/load-rules';
 import { ANNOTATIONS, TITLE_SEPARATOR, defectAnnotation } from '@tideway/lib/reporting/conventions';
 import {
   DEFECT_STATUS,
@@ -182,4 +184,17 @@ test("the dashboard's copies of framework names match the framework", async () =
   const defects = defineDefects({ 'EX-9': { ...DEFECT, severity: 'minor' } });
   const fixed = await defects.knownDefect('EX-9', /off by one/, () => undefined).catch((e: Error) => e.message);
   expect(fixed).toMatch(FRAMEWORK_NAMES.defectFixed);
+});
+
+test('the published dashboard survives the secret scan unchanged: no chart coordinate reads as a card number', () => {
+  // Three runs put a bar at 433.66666666666663, a 14-digit run that passes the Luhn check: the scan used to redact it.
+  const history = [runAt(0), runAt(1), runAt(2)];
+  const html = renderDashboard(analyse(MIXED, { commit: 'abc1234def' }, OPTIONS), history, {
+    title: 'QA run',
+    reportHref: 'report/index.html',
+    summaryHref: 'summary.md',
+  });
+  const redact = loadRedactor(path.resolve(__dirname, '../../../', CONVENTIONS.redactionRules));
+  expect(redact.find(html)).toEqual([]);
+  expect(redact.text(html)).toBe(html);
 });

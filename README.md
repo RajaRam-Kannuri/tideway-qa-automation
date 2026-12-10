@@ -17,7 +17,7 @@ Playwright and TypeScript. Every amount is checked against an independent calcul
 
 ## At a glance
 
-| **566** checks per run | **29 / 29** API operations exercised | **21** product defects found | **0** flaky | **~70 s** full run in CI |
+| **566** checks per run | **29 / 29** API operations exercised | **21** product defects found | **0** flaky | **~80 s** full run in CI |
 |:---:|:---:|:---:|:---:|:---:|
 | unit 164 · api 347 · browser 54 · setup 1 | every documented endpoint, checked against the contract | 5 rated blocker (money or fraud), with evidence | no retries; stability is measured with `--repeat-each` | on GitHub Actions, against Tideway's Docker image |
 
@@ -29,7 +29,7 @@ A real browser test from CI: send 100.00 USD to the Philippines, then check that
 
 Every run publishes a **[dashboard](https://rajaram-kannuri.github.io/tideway-qa-automation/)**. It shows the verdict, the trend over the last 60 runs, each project, every known defect and whether it still reproduces, and the slowest tests. From there you can open the full report, with a video of every browser test.
 
-<p align="center"><a href="https://rajaram-kannuri.github.io/tideway-qa-automation/"><img src=".github/assets/dashboard.png" alt="The results dashboard: Run PASSED, 553 expected outcomes, 535 passed, 18 known defects, 0 unexpected, 0 flaky" width="800"></a></p>
+<p align="center"><a href="https://rajaram-kannuri.github.io/tideway-qa-automation/"><img src=".github/assets/dashboard.png" alt="The results dashboard: Run PASSED, 566 checks, 542 passed, 24 expected failures from 19 open known defects, 0 unexpected, 0 flaky" width="800"></a></p>
 
 ## How it works
 
