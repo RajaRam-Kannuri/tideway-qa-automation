@@ -21,12 +21,12 @@ Unit tests were recounted after the agent-tool checks were added. Product counts
 
 | Project | Level | Tests | Per file |
 |---|---|---|---|
-| unit | framework + unit | 164 | framework (`tests/unit/framework`) 86: agent-tools 2, money 19, rounding 18, lint-boundaries 12, contract-validator 8, dashboard 7, known-defect 4, redaction 4, settings 4, factory 3, http-session 3, contract-source 2. Unit 78: oracle 34, golden 23, pricing-and-ledger 14, iban 7 |
+| unit | framework + unit | 165 | framework (`tests/unit/framework`) 87: agent-tools 2, money 19, rounding 18, lint-boundaries 12, contract-validator 8, dashboard 8, known-defect 4, redaction 4, settings 4, factory 3, http-session 3, contract-source 2. Unit 78: oracle 34, golden 23, pricing-and-ledger 14, iban 7 |
 | setup | (precondition) | 1 | global-setup 1 (`scripts/global-setup.ts`) |
 | api | api + contract | 347 | quotes 82, recipients 72, cards 37, transfer-lifecycle 33, documented-errors 24, conversions 19, financial-integrity 18, races 14, partner-webhooks 14, http-protocol 12, contract 8, auth-and-access 8, access-and-input 6 |
 | e2e | e2e | 54 | resilience 20, convert 14, send-money 8, pay-by-card 6, transfer-outcomes 5, recording-privacy 1 |
 | smoke | smoke | 2 | standalone 2 (`tests/smoke`; the project exists only when `STANDALONE_PAGE` is set) |
-| **total** | | **566**, or **568** with `STANDALONE_PAGE` | |
+| **total** | | **567**, or **569** with `STANDALONE_PAGE` | |
 
 Notes on the counts:
 
