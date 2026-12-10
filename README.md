@@ -137,11 +137,11 @@ No retries, so a red result is never hidden by a rerun. A known defect that stop
 
 | | Defect | Area | What goes wrong |
 |:---:|---|---|---|
-| 🛑 | [TW-003](docs/defects.md#tw-003) | 3-D Secure | a card removed during 3-D Secure is still charged |
-| 🛑 | [TW-004](docs/defects.md#tw-004) | Cash pickup | pickup references are predictable |
-| 🛑 | [TW-110](docs/defects.md#tw-110) | Input validation | a currency sent as a JSON array books real money into a phantom balance |
-| 🛑 | [TW-112](docs/defects.md#tw-112) | Fraud | failed card saves are never throttled, so the API can be used for card testing |
-| 🛑 | [TW-150](docs/defects.md#tw-150) | Idempotency | after a server error on "Confirm and pay", the page retries with a new idempotency key: the customer has paid but is told it failed |
+| 🛑 | [TW‑003](docs/defects.md#tw-003) | 3-D Secure | a card removed during 3-D Secure is still charged |
+| 🛑 | [TW‑004](docs/defects.md#tw-004) | Cash pickup | pickup references are predictable |
+| 🛑 | [TW‑110](docs/defects.md#tw-110) | Input validation | a currency sent as a JSON array books real money into a phantom balance |
+| 🛑 | [TW‑112](docs/defects.md#tw-112) | Fraud | failed card saves are never throttled, so the API can be used for card testing |
+| 🛑 | [TW‑150](docs/defects.md#tw-150) | Idempotency | after a server error on "Confirm and pay", the page retries with a new idempotency key: the customer has paid but is told it failed |
 
 ## Folder map
 
