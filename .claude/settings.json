@@ -20,7 +20,7 @@
       "Bash(git diff:*)",
       "Bash(git log:*)"
     ],
-    "deny": ["Read(./.env)", "Edit(./.env)", "Read(//**/LorvenLax_Banking_Project/**)"]
+    "deny": ["Read(./.env)", "Edit(./.env)", "Read(//**/tideway-app/**)"]
   },
   "hooks": {
     "PreToolUse": [

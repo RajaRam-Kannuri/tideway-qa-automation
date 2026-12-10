@@ -450,7 +450,7 @@ Both pipelines ([.gitlab-ci.yml](.gitlab-ci.yml), the primary one, and [.github/
 | `TIDEWAY_CONTRACT_URL` | `CONTRACT_URL` | required |
 | `TIDEWAY_WEBHOOK_SECRET` | `WEBHOOK_SECRET` | required; a masked variable in GitLab, a repository secret in GitHub |
 | `TIDEWAY_TEST_ENV` | `TEST_ENV` | optional |
-| `TIDEWAY_IMAGE` (GitHub) | a Tideway service container in each test job | optional; e.g. `ghcr.io/rajaram-kannuri/tideway-app:latest`. Empty: no container, `TIDEWAY_BASE_URL` is tested as is |
+| `TIDEWAY_IMAGE` (GitHub) | a Tideway service container in each test job | optional; e.g. `ghcr.io/<owner>/tideway-app:latest`. Empty: no container, `TIDEWAY_BASE_URL` is tested as is |
 | `TIDEWAY_STANDALONE_URL` | `STANDALONE_PAGE` | optional; the smoke project runs only when set |
 | `REPEAT_EACH`, `BROWSER` | the same names | optional |
 | `ARTIFACT_RETENTION` (GitLab), `ARTIFACT_RETENTION_DAYS` (GitHub) | how long uploaded evidence is kept | default 14 days |
@@ -465,7 +465,7 @@ Tideway publishes a Docker image on every push to its `main`. Set the repository
 
 | Variable | Value with the image |
 |---|---|
-| `TIDEWAY_IMAGE` | `ghcr.io/rajaram-kannuri/tideway-app:latest` (or a `:sha-<commit>` tag to pin one build) |
+| `TIDEWAY_IMAGE` | `ghcr.io/<owner>/tideway-app:latest` (or a `:sha-<commit>` tag to pin one build) |
 | `TIDEWAY_BASE_URL` | `http://localhost:4010` |
 | `TIDEWAY_CONTRACT_URL` | `${BASE_URL}/openapi.yaml` |
 | `TIDEWAY_WEBHOOK_SECRET` (secret) | the image's test webhook secret (Tideway's README: `WEBHOOK_SECRET`) |
@@ -509,7 +509,7 @@ The framework never deploys Tideway; Tideway's pipeline tells it where the new b
 
 | Latest CI run | Result |
 |---|---|
-| [10 Dec, push to `main`](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/runs/48498521152), against the published image `ghcr.io/rajaram-kannuri/tideway-app:latest` in fixed-rate mode | ✅ **567 checks: 543 passed, 24 expected failures** (19 open known defects, TW-114 in 6 corridors), **0 unexpected, 0 flaky**. 69.9 s of tests; regression job 1 min 56 s including container start. Evidence scan clean |
+| [10 Dec, push to `main`](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/runs/48498521152), against Tideway's published image in fixed-rate mode | ✅ **567 checks: 543 passed, 24 expected failures** (19 open known defects, TW-114 in 6 corridors), **0 unexpected, 0 flaky**. 69.9 s of tests; regression job 1 min 56 s including container start. Evidence scan clean |
 
 <details>
 <summary><b>Every measurement so far</b>, with how and where it was taken</summary>
@@ -519,7 +519,7 @@ Earlier local runs: macOS (Apple silicon), Node 24, Chromium, against one local 
 | Check | Result |
 |---|---|
 | IBAN validation, 10 Dec: `tests/api/recipients.spec.ts` `--repeat-each=3` against a local Tideway (setup skipped: that instance ran live rates; recipient rules do not depend on rates) | 216 runs: 195 passed, 21 known defects failing as documented (TW-114 in all 6 SEPA corridors, TW-101); **0 unexpected, 0 flaky**. `tests/unit/iban.spec.ts`: 7 passed |
-| **GitHub Actions pipeline**, 10 Dec, [first run](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/runs/48412945782) (push to `main`) | verify passed; regression against the published image `ghcr.io/rajaram-kannuri/tideway-app:latest`, started as a service container in fixed-rate mode: 545 expected outcomes, 527 passed, 18 known defects failing as documented, **0 unexpected, 0 flaky**; 1.2 min; evidence scan clean (52 files) |
+| **GitHub Actions pipeline**, 10 Dec, [first run](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/runs/48412945782) (push to `main`) | verify passed; regression against Tideway's published image, started as a service container in fixed-rate mode: 545 expected outcomes, 527 passed, 18 known defects failing as documented, **0 unexpected, 0 flaky**; 1.2 min; evidence scan clean (52 files) |
 | `npm test` (all projects), 10 Dec, against Tideway's Docker image (fixed rates), started as the GitHub pipeline starts it | 545 expected outcomes: 527 passed, 18 known defects failing as documented; **0 unexpected, 0 flaky**; 36.9 s. The image was built natively for Apple silicon from the product's source at the commit that was then published |
 | `npm test` (all projects), 9 Dec | 543 expected outcomes: 524 passed, 19 known defects failing as documented; **0 unexpected, 0 flaky**; 39.8 s |
 | The five newest files (HTTP protocol, auth and access, documented errors, races, browser resilience), `--repeat-each=3` | 235 expected outcomes, **0 unexpected, 0 flaky** |

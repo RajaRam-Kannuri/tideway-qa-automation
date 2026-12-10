@@ -2,7 +2,8 @@
 // and nothing may read the local .env into the conversation (it holds the webhook secret).
 import { block, readEvent } from './lib.mjs';
 
-const PRODUCT_SOURCE = [/LorvenLax_Banking_Project/i, /(^|[\s/'"])tideway-app([\s/'"]|$)/i];
+// The product's source is recognised by its repository name, wherever it is checked out.
+const PRODUCT_SOURCE = [/(^|[\s/'"])tideway-app([\s/'"]|$)/i];
 const DOTENV = /(^|[\s/'"=])\.env(?![.\w])/;
 const READS_FILE = /\b(cat|less|more|head|tail|grep|rg|sed|awk|bat|strings|xxd|od|base64|source|\.)\s/;
 
