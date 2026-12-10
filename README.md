@@ -116,18 +116,12 @@ Reports go under `reports/` (or `REPORTS_DIR`), Playwright's per-test output und
 ### Deciding on a release
 
 ```mermaid
-flowchart TB
-    A([Run finishes]) --> U{Unexpected<br/>failure?}
-    U -- yes --> X[🛑 Block]
-    U -- no --> C{Contract violation<br/>on any response?}
-    C -- yes --> X
-    C -- no --> S{Secret left in<br/>artifacts?}
-    S -- yes --> X
-    S -- no --> K{Known defect fixed,<br/>or failing differently?}
-    K -- yes --> X
-    K -- no --> B{Open defect rated<br/>blocker?}
-    B -- yes --> R[⚠️ Risk owner decides<br/>on its merits]
-    B -- no --> G[✅ Release]
+flowchart LR
+    A(["Run finishes"]) --> Q["<b>Hard stops</b><br/>unexpected failure<br/>contract violation<br/>secret left in artifacts<br/>known defect fixed or changed"]
+    Q -- any --> X["🛑 Block"]
+    Q -- none --> B{"Open defect<br/>rated blocker?"}
+    B -- yes --> R["⚠️ Risk owner decides<br/>on its merits"]
+    B -- no --> G["✅ Release"]
 ```
 
 No retries, so a red result is never hidden by a rerun. A known defect that stops reproducing blocks until someone confirms the fix and removes its `knownDefect` wrapper. A contract violation fails the test at teardown. A secret in an artifact fails the scan, and nothing is uploaded. In the planted-defect job, a planted defect not caught for its intended reason means a guard was weakened.
