@@ -96,3 +96,13 @@ export const FUNDING_FEE_EXAMPLES = [
   { send: '10000', transferFee: '50', fundingFee: '150', fee: '200', pays: '10200', why: '1.50 % of 100.00 = 1.50' },
   { send: '100', transferFee: '10', fundingFee: '2', fee: '12', pays: '112', why: '1.50 % of 1.00 = 0.015, a tie, half-up to 0.02' },
 ];
+
+/**
+ * Published IBAN reference vectors, literal so they cannot share a bug with the checksum oracle (src/utils/iban.ts).
+ * Source: the example IBANs printed in the national IBAN registry for each country (SWIFT IBAN Registry).
+ */
+export const IBAN_REFERENCE_VECTORS = {
+  valid: ['GB82WEST12345698765432', 'DE89370400440532013000', 'FR1420041010050500013M02606', 'NL91ABNA0417164300'],
+  /** One character changed from a valid vector: a typo the checksum exists to catch. */
+  typo: ['GB82WEST12345698765431', 'DE89370400440532013001'],
+} as const;

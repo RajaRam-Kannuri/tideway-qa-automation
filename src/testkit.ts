@@ -14,6 +14,7 @@ export { normalisePath } from './lib/contract/validator';
 export { type ApiResponse } from './lib/http/api-response';
 /** For matching page text that contains amounts ("100.50 USD") inside a regular expression. */
 export { escapeRegExp, groupInFours } from './utils/text';
+export { electronicIban, ibanCheckDigits, ibanChecksumValid, withWrongCheckDigits } from './utils/iban';
 
 export type * from './utils/types';
 export { problemOf } from './helpers/problem';

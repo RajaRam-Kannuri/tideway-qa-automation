@@ -21,12 +21,12 @@ Unit tests were recounted after the agent-tool checks were added. Product counts
 
 | Project | Level | Tests | Per file |
 |---|---|---|---|
-| unit | framework + unit | 150 | framework (`tests/unit/framework`) 79: agent-tools 2, money 19, rounding 18, lint-boundaries 12, contract-validator 8, known-defect 4, redaction 4, settings 4, factory 3, http-session 3, contract-source 2. Unit 71: oracle 34, golden 23, pricing-and-ledger 14 |
+| unit | framework + unit | 164 | framework (`tests/unit/framework`) 86: agent-tools 2, money 19, rounding 18, lint-boundaries 12, contract-validator 8, dashboard 7, known-defect 4, redaction 4, settings 4, factory 3, http-session 3, contract-source 2. Unit 78: oracle 34, golden 23, pricing-and-ledger 14, iban 7 |
 | setup | (precondition) | 1 | global-setup 1 (`scripts/global-setup.ts`) |
-| api | api + contract | 341 | quotes 82, recipients 66, cards 37, transfer-lifecycle 33, documented-errors 24, conversions 19, financial-integrity 18, races 14, partner-webhooks 14, http-protocol 12, contract 8, auth-and-access 8, access-and-input 6 |
+| api | api + contract | 347 | quotes 82, recipients 72, cards 37, transfer-lifecycle 33, documented-errors 24, conversions 19, financial-integrity 18, races 14, partner-webhooks 14, http-protocol 12, contract 8, auth-and-access 8, access-and-input 6 |
 | e2e | e2e | 54 | resilience 20, convert 14, send-money 8, pay-by-card 6, transfer-outcomes 5, recording-privacy 1 |
 | smoke | smoke | 2 | standalone 2 (`tests/smoke`; the project exists only when `STANDALONE_PAGE` is set) |
-| **total** | | **546**, or **548** with `STANDALONE_PAGE` | |
+| **total** | | **566**, or **568** with `STANDALONE_PAGE` | |
 
 Notes on the counts:
 
@@ -182,7 +182,7 @@ A balanced ledger alone proves little. A refund that keeps the fee still balance
 | Balances are readable by anyone who knows the account ID | api | [tests/api/access-and-input.spec.ts:28](../tests/api/access-and-input.spec.ts#L28) `an account's balances cannot be read without a valid token, even by someone who knows the account ID` | — |
 | One customer reads, cancels, traces or simulates another customer's transfer, quote, ledger or balances | api | [tests/api/access-and-input.spec.ts:46](../tests/api/access-and-input.spec.ts#L46) `one customer cannot see, pay with, cancel or trace another customer's things` | — |
 | Another account uses a quote | api | [tests/api/quotes.spec.ts:362](../tests/api/quotes.spec.ts#L362) `rate lock, expiry and single use › a quote belongs to the account that asked for it` | — |
-| Another account pays to, deletes or lists a recipient | api | [tests/api/recipients.spec.ts:183](../tests/api/recipients.spec.ts#L183) `recipient rules that apply to every corridor › a recipient belongs to one account` | — |
+| Another account pays to, deletes or lists a recipient | api | [tests/api/recipients.spec.ts:204](../tests/api/recipients.spec.ts#L204) `recipient rules that apply to every corridor › a recipient belongs to one account` | — |
 | Another account pays with, sees or removes a saved card | api | [tests/api/cards.spec.ts:98](../tests/api/cards.spec.ts#L98) `saving a card › a saved card belongs to one account: another account can neither pay with it, nor see it, nor remove it` | — |
 | Another account reverses a conversion | api | [tests/api/conversions.spec.ts:289](../tests/api/conversions.spec.ts#L289) `reversing a conversion › one customer cannot reverse another customer's conversion` | — |
 | The client sets its own rate or converts on another account | api | [tests/api/conversions.spec.ts:92](../tests/api/conversions.spec.ts#L92) `converting between own balances › the client cannot set its own rate, fee or account on a conversion` | — |
@@ -214,7 +214,7 @@ A balanced ledger alone proves little. A refund that keeps the fee still balance
 | The full card number, security code or holder name is echoed or listed | api | [tests/api/cards.spec.ts:38](../tests/api/cards.spec.ts#L38) `saving a card › a card is stored as a token: brand, last four and expiry only` | `@planted:pan-leak` |
 | Card data appears in any response, error responses included | api | [tests/api/cards.spec.ts:116](../tests/api/cards.spec.ts#L116) `saving a card › the full card number and security code never appear in any response, error responses included` | — |
 | 403 and 404 reveal which accounts exist | api | [tests/api/access-and-input.spec.ts:79](../tests/api/access-and-input.spec.ts#L79) `TW-005: another account's balance and a missing account answer the same way` | `TW-005` |
-| A full account identifier comes back in the recipient list | api | [tests/api/recipients.spec.ts:37](../tests/api/recipients.spec.ts#L37) (listed under R7; asserts `full identifiers never come back`) | — |
+| A full account identifier comes back in the recipient list | api | [tests/api/recipients.spec.ts:38](../tests/api/recipients.spec.ts#L38) (listed under R7; asserts `full identifiers never come back`) | — |
 | The page sends or shows the card number instead of the token | e2e | [tests/e2e/pay-by-card.spec.ts:47](../tests/e2e/pay-by-card.spec.ts#L47) `paying by card in the browser › the card is saved as a token, the payment carries the token and never the card number, and the page masks the card everywhere` | — |
 | Test fixtures (verification code, test card numbers) appear on customer screens | e2e | [tests/e2e/send-money.spec.ts:254](../tests/e2e/send-money.spec.ts#L254) (listed under R11) | — |
 | Evidence and reports keep tokens or card numbers | framework | [tests/unit/framework/redaction.spec.ts:15](../tests/unit/framework/redaction.spec.ts#L15) `Luhn decides what is a card number`; [:21](../tests/unit/framework/redaction.spec.ts#L21) `text: tokens and Luhn-valid card numbers are removed; amounts, IDs and non-card digit runs stay`; [:27](../tests/unit/framework/redaction.spec.ts#L27) `values: secret keys are replaced, identifiers keep their last four, nesting and arrays are followed`; [:42](../tests/unit/framework/redaction.spec.ts#L42) `the scan finds what redaction would remove, and prints only masked samples` | — |
@@ -225,19 +225,20 @@ A balanced ledger alone proves little. A refund that keeps the fee still balance
 
 | Case | Level | Test | Guard |
 |---|---|---|---|
-| Typed details are not normalised, a destination is stored twice, a full identifier leaks, or the rail cannot be paid | api | [tests/api/recipients.spec.ts:37](../tests/api/recipients.spec.ts#L37) `every corridor and payout rail › <rail>: valid details are accepted, normalised, masked, and payable` (13 rows: PH ×3, IN ×3, GB, FR, DE, IE, IT, NL, ES) | — |
-| An invalid account, IBAN, BIC, IFSC, UPI handle or mobile number is accepted | api | [tests/api/recipients.spec.ts:72](../tests/api/recipients.spec.ts#L72) `every corridor and payout rail › <rail>: <field> refused when <why>` (16 rows, one per distinct field rule) | — |
-| A required field is not required | api | [tests/api/recipients.spec.ts:79](../tests/api/recipients.spec.ts#L79) `every corridor and payout rail › <rail>: every required field is required` (13 rows) | — |
-| An unsupported corridor is accepted | api | [tests/api/recipients.spec.ts:90](../tests/api/recipients.spec.ts#L90) `recipient rules that apply to every corridor › <country> in <currency> is not a corridor` (4 rows) | — |
-| An unsupported rail is accepted | api | [tests/api/recipients.spec.ts:98](../tests/api/recipients.spec.ts#L98) `recipient rules that apply to every corridor › <country> has no <method> rail` (3 rows) | — |
-| A value that is not a country, currency or method is accepted | api | [tests/api/recipients.spec.ts:116](../tests/api/recipients.spec.ts#L116) `recipient rules that apply to every corridor › a recipient is refused for <why>` (3 rows) | — |
-| An invalid name is accepted | api | [tests/api/recipients.spec.ts:131](../tests/api/recipients.spec.ts#L131) `recipient rules that apply to every corridor › a recipient name is refused: <why>` (5 rows) | — |
-| Valid names with accents, apostrophes or hyphens are rejected | api | [tests/api/recipients.spec.ts:141](../tests/api/recipients.spec.ts#L141) `recipient rules that apply to every corridor › names keep accents, apostrophes and hyphens` | — |
-| A field from another rail is silently stored | api | [tests/api/recipients.spec.ts:146](../tests/api/recipients.spec.ts#L146) `recipient rules that apply to every corridor › a field from another rail is refused rather than silently stored` | — |
-| The same UPI handle in another letter case is stored twice | api | [tests/api/recipients.spec.ts:151](../tests/api/recipients.spec.ts#L151) `recipient rules that apply to every corridor › a UPI handle is the same destination whatever its letter case` | — |
-| Duplicates are scoped too widely | api | [tests/api/recipients.spec.ts:158](../tests/api/recipients.spec.ts#L158) `recipient rules that apply to every corridor › the same account number on another rail or for another account is not a duplicate` | — |
-| A deleted recipient can still be paid, or past transfers lose their snapshot | api | [tests/api/recipients.spec.ts:167](../tests/api/recipients.spec.ts#L167) `recipient rules that apply to every corridor › deleting a recipient: gone from the list, cannot be paid, can be added again, and past transfers keep their snapshot` | — |
-| A recipient receives a quote in another currency | api | [tests/api/recipients.spec.ts:192](../tests/api/recipients.spec.ts#L192) `recipient rules that apply to every corridor › a recipient in one currency cannot receive a quote in another` | — |
+| Typed details are not normalised, a destination is stored twice, a full identifier leaks, or the rail cannot be paid | api | [tests/api/recipients.spec.ts:38](../tests/api/recipients.spec.ts#L38) `every corridor and payout rail › <rail>: valid details are accepted, normalised, masked, and payable` (13 rows: PH ×3, IN ×3, GB, FR, DE, IE, IT, NL, ES) | — |
+| An invalid account, IBAN, BIC, IFSC, UPI handle or mobile number is accepted | api | [tests/api/recipients.spec.ts:73](../tests/api/recipients.spec.ts#L73) `every corridor and payout rail › <rail>: <field> refused when <why>` (16 rows, one per distinct field rule) | — |
+| A mistyped IBAN (wrong ISO 13616 check digits) is accepted | api | [tests/api/recipients.spec.ts:83](../tests/api/recipients.spec.ts#L83) `every corridor and payout rail › <IBAN rail>: TW-114: an IBAN with wrong check digits is refused` (6 corridors); test data guarded by [tests/unit/iban.spec.ts:7](../tests/unit/iban.spec.ts#L7) | TW-114 |
+| A required field is not required | api | [tests/api/recipients.spec.ts:100](../tests/api/recipients.spec.ts#L100) `every corridor and payout rail › <rail>: every required field is required` (13 rows) | — |
+| An unsupported corridor is accepted | api | [tests/api/recipients.spec.ts:111](../tests/api/recipients.spec.ts#L111) `recipient rules that apply to every corridor › <country> in <currency> is not a corridor` (4 rows) | — |
+| An unsupported rail is accepted | api | [tests/api/recipients.spec.ts:119](../tests/api/recipients.spec.ts#L119) `recipient rules that apply to every corridor › <country> has no <method> rail` (3 rows) | — |
+| A value that is not a country, currency or method is accepted | api | [tests/api/recipients.spec.ts:137](../tests/api/recipients.spec.ts#L137) `recipient rules that apply to every corridor › a recipient is refused for <why>` (3 rows) | — |
+| An invalid name is accepted | api | [tests/api/recipients.spec.ts:152](../tests/api/recipients.spec.ts#L152) `recipient rules that apply to every corridor › a recipient name is refused: <why>` (5 rows) | — |
+| Valid names with accents, apostrophes or hyphens are rejected | api | [tests/api/recipients.spec.ts:162](../tests/api/recipients.spec.ts#L162) `recipient rules that apply to every corridor › names keep accents, apostrophes and hyphens` | — |
+| A field from another rail is silently stored | api | [tests/api/recipients.spec.ts:167](../tests/api/recipients.spec.ts#L167) `recipient rules that apply to every corridor › a field from another rail is refused rather than silently stored` | — |
+| The same UPI handle in another letter case is stored twice | api | [tests/api/recipients.spec.ts:172](../tests/api/recipients.spec.ts#L172) `recipient rules that apply to every corridor › a UPI handle is the same destination whatever its letter case` | — |
+| Duplicates are scoped too widely | api | [tests/api/recipients.spec.ts:179](../tests/api/recipients.spec.ts#L179) `recipient rules that apply to every corridor › the same account number on another rail or for another account is not a duplicate` | — |
+| A deleted recipient can still be paid, or past transfers lose their snapshot | api | [tests/api/recipients.spec.ts:188](../tests/api/recipients.spec.ts#L188) `recipient rules that apply to every corridor › deleting a recipient: gone from the list, cannot be paid, can be added again, and past transfers keep their snapshot` | — |
+| A recipient receives a quote in another currency | api | [tests/api/recipients.spec.ts:213](../tests/api/recipients.spec.ts#L213) `recipient rules that apply to every corridor › a recipient in one currency cannot receive a quote in another` | — |
 | The page offers a recipient from another country, or accepts bad or duplicate details | e2e | [tests/e2e/send-money.spec.ts:196](../tests/e2e/send-money.spec.ts#L196) `sending money in the browser › only recipients for the chosen country are offered, and bad or duplicate details are explained` | — |
 | The page shows the wrong rail fields, shows the full UPI ID, or lets the customer continue without confirming | e2e | [tests/e2e/send-money.spec.ts:225](../tests/e2e/send-money.spec.ts#L225) `sending money in the browser › India by UPI: rail-specific fields, a masked confirmation, and no continuing without the tick` | — |
 
@@ -288,7 +289,7 @@ The refund screens are in R4, the card screens in R5 and R6.
 |---|---|---|---|
 | A body that is not JSON crashes a money endpoint or books something | api | [tests/api/access-and-input.spec.ts:68](../tests/api/access-and-input.spec.ts#L68) `a body that is not JSON is a 400, never a crash, and nothing is booked` | — |
 | A transfer reference that is too long, not text, or carries markup or SQL is stored | api | [tests/api/transfer-lifecycle.spec.ts:263](../tests/api/transfer-lifecycle.spec.ts#L263) `what the client may not decide › a reference that is too long, not text, or carries markup or SQL is refused, and nothing moves` | — |
-| A payout method named like a JavaScript built-in crashes the server | api | [tests/api/recipients.spec.ts:200](../tests/api/recipients.spec.ts#L200) `TW-101: a payout method named like a JavaScript built-in is refused, not a server crash` | `TW-101` |
+| A payout method named like a JavaScript built-in crashes the server | api | [tests/api/recipients.spec.ts:221](../tests/api/recipients.spec.ts#L221) `TW-101: a payout method named like a JavaScript built-in is refused, not a server crash` | `TW-101` |
 
 Malformed amounts, card fields and recipient fields are in R1, R5 and R7.
 
@@ -305,7 +306,7 @@ Malformed amounts, card fields and recipient fields are in R1, R5 and R7.
 | A caller that sends no correlation ID gets none, or two calls share one | contract | [tests/api/contract.spec.ts:246](../tests/api/contract.spec.ts#L246) `a request sent without a correlation ID gets a fresh one generated for it, on success and on error` | — |
 | Some responses do not echo `X-Correlation-ID` | contract | [tests/api/contract.spec.ts:261](../tests/api/contract.spec.ts#L261) `TW-107: every response carries the caller's correlation ID, including the page and the contract download` | `TW-107` |
 | The product changes its rates, rounding, floors, caps, limit or quote TTL silently | api | [tests/api/quotes.spec.ts:58](../tests/api/quotes.spec.ts#L58) `the product publishes exactly the pricing rules this suite checks against` | — |
-| A corridor or rail ships without tests | api | [tests/api/recipients.spec.ts:25](../tests/api/recipients.spec.ts#L25) `the product offers exactly the corridors and rails this suite covers` | — |
+| A corridor or rail ships without tests | api | [tests/api/recipients.spec.ts:26](../tests/api/recipients.spec.ts#L26) `the product offers exactly the corridors and rails this suite covers` | — |
 | The state machine drifts from what the suite tests | api | [tests/api/transfer-lifecycle.spec.ts:57](../tests/api/transfer-lifecycle.spec.ts#L57) `the product publishes the same state machine this suite tests` | — |
 | The contract checker itself is wrong | framework | [tests/unit/framework/contract-validator.spec.ts:18](../tests/unit/framework/contract-validator.spec.ts#L18) `accepts a response that matches, including OpenAPI 3.0 nullable`; [:22](../tests/unit/framework/contract-validator.spec.ts#L22) `rejects an extra field (such as a leaked secret), a missing field, a wrong type and a float amount`; [:31](../tests/unit/framework/contract-validator.spec.ts#L31) `a literal path wins over a templated one`; [:35](../tests/unit/framework/contract-validator.spec.ts#L35) `error bodies must match the error schema, on documented and common statuses`; [:42](../tests/unit/framework/contract-validator.spec.ts#L42) `undocumented operations and statuses are reported to coverage, not failed`; [:64](../tests/unit/framework/contract-validator.spec.ts#L64) `waive removes only the matching violations, for a test that asserts a known contract defect itself`; [:73](../tests/unit/framework/contract-validator.spec.ts#L73) `lint finds keys that are not valid in an OpenAPI 3.0 operation or schema`; [:84](../tests/unit/framework/contract-validator.spec.ts#L84) `paths are normalised so reports group calls by resource` | — |
 
@@ -429,8 +430,8 @@ The suite is table-driven. Each table holds one row for each value that changes 
 |---|---|---|
 | Pricing (API) | 12 corridor + 6 rounding-tie + 14 fee-edge rows, 21 golden rows in one test, and a 1,600-amount sweep on 4 pairs | quotes.spec.ts:73, :94, :106, :114, :121 |
 | Card funding fee | 2 | quotes.spec.ts:372, oracle.spec.ts:20 |
-| Corridor × rail | 13 | recipients.spec.ts:37 |
-| Invalid recipient field values | 16, one per distinct rule | recipients.spec.ts:72 |
+| Corridor × rail | 13 | recipients.spec.ts:38 |
+| Invalid recipient field values | 16, one per distinct rule | recipients.spec.ts:73 |
 | Card issuer outcomes | 2 approved paths + 6 declines | cards.spec.ts:150, :174 |
 | Funding method × delivery | 3 | transfer-lifecycle.spec.ts:77 |
 | Funding method × failed-payout refund | 3 | financial-integrity.spec.ts:55 |
@@ -440,7 +441,7 @@ The suite is table-driven. Each table holds one row for each value that changes 
 The suite does **not** multiply out corridor × rail × funding method × card outcome × amount. The reasons:
 
 - **Pricing does not depend on the rail.** A quote is requested with `from`, `to`, `sourceAmount` and `fundingMethod`. The recipient is not part of it.
-- **Rail validation does not depend on funding.** A recipient is created before a funding method is chosen. Each rail test still pays its recipient once (recipients.spec.ts:37).
+- **Rail validation does not depend on funding.** A recipient is created before a funding method is chosen. Each rail test still pays its recipient once (recipients.spec.ts:38).
 - **The card outcome does not depend on the corridor.** Card tests use PH/BANK.
 - **The refund destination depends only on the funding method.** The mixed-day reconciliation test (financial-integrity.spec.ts:305) mixes rails and funding methods as a guard against a hidden coupling.
 

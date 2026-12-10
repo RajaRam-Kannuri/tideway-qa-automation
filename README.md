@@ -17,9 +17,9 @@ Playwright and TypeScript. Every amount is checked against an independent calcul
 
 ## At a glance
 
-| **553** checks per run | **29 / 29** API operations exercised | **20** product defects found | **0** flaky | **~70 s** full run in CI |
+| **566** checks per run | **29 / 29** API operations exercised | **21** product defects found | **0** flaky | **~70 s** full run in CI |
 |:---:|:---:|:---:|:---:|:---:|
-| unit 157 · api 341 · browser 54 · setup 1 | every documented endpoint, checked against the contract | 5 rated blocker (money or fraud), with evidence | no retries; stability is measured with `--repeat-each` | on GitHub Actions, against Tideway's Docker image |
+| unit 164 · api 347 · browser 54 · setup 1 | every documented endpoint, checked against the contract | 5 rated blocker (money or fraud), with evidence | no retries; stability is measured with `--repeat-each` | on GitHub Actions, against Tideway's Docker image |
 
 ## See it run
 
@@ -75,11 +75,11 @@ Start Tideway the way your team does, in fixed-rate mode. The framework never st
 |---|---|---|
 | `npm run setup` | `npm ci`, then the browser named by `BROWSER` (default `chromium`) | no |
 | `npm run verify` | typecheck, lint (including the folder rules), then the `unit` project | no |
-| `npm run test:unit` | `tests/unit` (157): the expected-value calculators against hand-worked and Python-computed tables (71), and the framework's own tests in `tests/unit/framework` (86). Needs no settings at all | no |
-| `npm run test:api` | the setup check, then `tests/api` (341), including the contract tests | yes |
+| `npm run test:unit` | `tests/unit` (164): the expected-value and IBAN checksum oracles against hand-worked, Python-computed and published reference values (78), and the framework's own tests in `tests/unit/framework` (86). Needs no settings at all | no |
+| `npm run test:api` | the setup check, then `tests/api` (347), including the contract tests | yes |
 | `npm run test:e2e` | the setup check, then the browser journeys in `tests/e2e` (54) | yes |
 | `npm run test:smoke` | every test tagged `@smoke`: one fast path per area | yes |
-| `npm test` | every project (553 tests, setup check included) | yes |
+| `npm test` | every project (566 tests, setup check included) | yes |
 | `npm run test:stability` | api + e2e, every test `REPEAT_EACH` times (default 5), no retries: any flaky test fails the run | yes |
 | `npx playwright test --project=smoke` | `tests/smoke` (2): offline check of the single-file HTML build. The project exists only when `STANDALONE_PAGE` is set | no server |
 | `npm run planted -- --stable <url> --planted <defect>=<url> …` | the planted-defect proof ([below](#planted-defect-proof)) | one instance per URL |
@@ -393,6 +393,7 @@ Measured on 9 Dec 2026 on macOS (Apple silicon), Node 24, Chromium, against one 
 
 | Check | Result |
 |---|---|
+| IBAN validation, 10 Dec: `tests/api/recipients.spec.ts` `--repeat-each=3` against a local Tideway (setup skipped: that instance ran live rates; recipient rules do not depend on rates) | 216 runs: 195 passed, 21 known defects failing as documented (TW-114 in all 6 SEPA corridors, TW-101); **0 unexpected, 0 flaky**. `tests/unit/iban.spec.ts`: 7 passed |
 | **GitHub Actions pipeline**, 10 Dec, [first run](https://github.com/RajaRam-Kannuri/tideway-qa-automation/actions/runs/48412945782) (push to `main`) | verify passed; regression against the published image `ghcr.io/rajaram-kannuri/tideway-app:latest`, started as a service container in fixed-rate mode: 545 expected outcomes, 527 passed, 18 known defects failing as documented, **0 unexpected, 0 flaky**; 1.2 min; evidence scan clean (52 files) |
 | `npm test` (all projects), 10 Dec, against Tideway's Docker image (fixed rates), started as the GitHub pipeline starts it | 545 expected outcomes: 527 passed, 18 known defects failing as documented; **0 unexpected, 0 flaky**; 36.9 s. The image was built natively for Apple silicon from the product's source at the commit that was then published |
 | `npm test` (all projects), 9 Dec | 543 expected outcomes: 524 passed, 19 known defects failing as documented; **0 unexpected, 0 flaky**; 39.8 s |

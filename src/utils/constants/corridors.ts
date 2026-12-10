@@ -47,13 +47,16 @@ export const COUNTRY_NAMES: Record<string, string> = {
 /** The send page's label for a corridor: "Philippines · PHP". */
 export const corridorLabel = (country: string, currency: string): string => `${COUNTRY_NAMES[country] ?? country} · ${currency}`;
 
-/** Synthetic IBANs, each valid for its own country. Defined once: some are reused as the invalid value of another corridor. */
+/**
+ * Synthetic IBANs, each valid for its own country: right length and format, and ISO 13616 check digits that pass
+ * MOD 97-10 (tests/unit/iban.spec.ts proves it). Defined once: some are reused as the invalid value of another corridor.
+ */
 export const IBANS = {
-  FR: 'FR7630006000011234567890A89',
+  FR: 'FR7230006000011234567890A89',
   DE: 'DE44500105175407324931',
-  IE: 'IE64TSTB92050112345678',
-  IT: 'IT40S0542811101000000654321',
-  NL: 'NL02TSTB0123456789',
+  IE: 'IE24TSTB92050112345678',
+  IT: 'IT84S0542811101000000654321',
+  NL: 'NL18TSTB0123456789',
   ES: 'ES7921000813610123456789',
 } as const;
 

@@ -22,7 +22,7 @@ curl -s -X POST $B/v1/test-data/settings "${H[@]}" -d '{"payoutMode":"manual"}'
 
 | ID | Title | Severity | Status | Guard |
 |---|---|---|---|---|
-| [TW-101](#tw-101) | Payout method `toString`, `constructor` or `__proto__` returns 500, not a validation error | Medium | Open | known defect, [tests/api/recipients.spec.ts:200](../tests/api/recipients.spec.ts#L200) |
+| [TW-101](#tw-101) | Payout method `toString`, `constructor` or `__proto__` returns 500, not a validation error | Medium | Open | known defect, [tests/api/recipients.spec.ts:221](../tests/api/recipients.spec.ts#L221) |
 | [TW-102](#tw-102) | A BALANCE quote is accepted for a CARD payment when the fees match, and the receipt names the wrong method | Medium | Open | known defect, [tests/api/quotes.spec.ts:414](../tests/api/quotes.spec.ts#L414) |
 | [TW-103](#tw-103) | Currencies outside the contract `Currency` enum are published and returned | Medium | Open | known defect, [tests/api/contract.spec.ts:174](../tests/api/contract.spec.ts#L174) |
 | [TW-104](#tw-104) | The idempotency fingerprint depends on JSON key order | Medium | Open | known defect, [tests/api/financial-integrity.spec.ts:191](../tests/api/financial-integrity.spec.ts#L191) |
@@ -32,6 +32,7 @@ curl -s -X POST $B/v1/test-data/settings "${H[@]}" -d '{"payoutMode":"manual"}'
 | [TW-110](#tw-110) | A currency sent as a JSON array is quoted, and converting the quote books money to a phantom `["PHP"]` balance | High | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:183](../tests/api/http-protocol.spec.ts#L183) |
 | [TW-111](#tw-111) | No request body size limit: a 5 MiB body is parsed and answered 201 | Medium | **Fixed 10 Dec** (found 9 Dec) | regression test, [tests/api/http-protocol.spec.ts:174](../tests/api/http-protocol.spec.ts#L174) |
 | [TW-112](#tw-112) | Failed card saves are never throttled, so the API can be used for card testing | High | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:268](../tests/api/http-protocol.spec.ts#L268) |
+| [TW-114](#tw-114) | IBAN check digits are not validated: a mistyped IBAN is accepted in every SEPA corridor | Medium | Open, found 10 Dec | known defect, [tests/api/recipients.spec.ts:83](../tests/api/recipients.spec.ts#L83) |
 | [TW-113](#tw-113) | HEAD is not answered like GET | Low | Open, found 9 Dec | known defect, [tests/api/http-protocol.spec.ts:118](../tests/api/http-protocol.spec.ts#L118) |
 | [TW-120](#tw-120) | A 401 carries no `WWW-Authenticate` challenge | Low | Open, found 9 Dec | known defect, [tests/api/auth-and-access.spec.ts:201](../tests/api/auth-and-access.spec.ts#L201) |
 | [TW-130](#tw-130) | `POST /v1/transfers` answers 422 `amount_mismatch`, a code its contract does not document | Low | Open, found 9 Dec | known defect, [tests/api/documented-errors.spec.ts:155](../tests/api/documented-errors.spec.ts#L155) |
@@ -43,7 +44,7 @@ curl -s -X POST $B/v1/test-data/settings "${H[@]}" -d '{"payoutMode":"manual"}'
 | [TW-004](#tw-004) | Cash pickup references are predictable | High | Open, known before this work | known defect, [tests/api/access-and-input.spec.ts:92](../tests/api/access-and-input.spec.ts#L92) |
 | [TW-005](#tw-005) | 403 and 404 reveal whether an account exists | Medium | Open, known before this work | known defect, [tests/api/access-and-input.spec.ts:79](../tests/api/access-and-input.spec.ts#L79) |
 
-Nineteen of these run as expected failures: every row except TW-106. TW-106 is guarded differently: the test asserts the exact list of undocumented routes, so it passes today and fails if a route appears or disappears.
+Twenty of these run as expected failures: every row except TW-106. TW-106 is guarded differently: the test asserts the exact list of undocumented routes, so it passes today and fails if a route appears or disappears.
 
 **Severity scale.**
 
@@ -117,7 +118,7 @@ X-Correlation-ID: c8d5c815-aea3-45e2-8a2e-b3e2794c82c6
 
 **Likely cause (inferred from behaviour).** Only names that every JavaScript object inherits (`toString`, `constructor`, `__proto__`) crash; any other unknown name gets the clean 422. That pattern suggests the method is looked up as a key on a plain object, so inherited members are mistaken for a configured rail and a later step fails.
 
-**Guard.** [tests/api/recipients.spec.ts:200](../tests/api/recipients.spec.ts#L200). It runs as `knownDefect('TW-101', /internal_error/, …)` at line 205 and asserts `[422, 'invalid_method']` for all three names.
+**Guard.** [tests/api/recipients.spec.ts:221](../tests/api/recipients.spec.ts#L221). It runs as `knownDefect('TW-101', /internal_error/, …)` at line 226 and asserts `[422, 'invalid_method']` for all three names.
 
 **Business impact.** No money moves. However:
 
@@ -584,6 +585,43 @@ HEAD /v1/transfers  HTTP/1.1 404 Not Found        (GET: 200)
 **Guard.** [tests/api/http-protocol.spec.ts:118](../tests/api/http-protocol.spec.ts#L118). It runs as `knownDefect('TW-113', /HEAD is not answered like GET/, …)` at line 128.
 
 **Business impact.** Uptime monitors and load balancers that probe with HEAD would mark a healthy service as down.
+
+---
+
+<a id="tw-114"></a>
+
+## TW-114: IBAN check digits are not validated
+
+- **Severity:** Medium
+- **Status:** Open. Found 10 Dec 2026.
+
+**Steps to reproduce** (captured 10 Dec 2026 against `BASE_URL`, sandbox account from `POST /v1/test-data/accounts`)
+
+```sh
+# DE45…: the valid German IBAN DE44500105175407324931 with one check digit changed
+curl -s -i -X POST $B/v1/recipients -H "authorization: Bearer $T" -H 'content-type: application/json' \
+  -H 'x-correlation-id: evidence-iban-DE45500105175407324931' \
+  -d '{"name":"Maria Santos","method":"BANK","currency":"EUR","country":"DE","iban":"DE45500105175407324931"}'
+```
+
+**Expected**
+
+`422 invalid_field`, `field: "iban"`. ISO 13616 check digits (MOD 97-10) exist to catch a mistyped IBAN before money is sent; banks and SEPA schemes reject one that fails.
+
+**Actual (captured)**
+
+```
+DE45500105175407324931 (check digits wrong)   HTTP/1.1 201 Created   {"id":"rcp_267", …, "corridorId":"DEMO-DE","accountMasked":"•••• 4931"}
+DE44500105175407324931 (check digits right)   HTTP/1.1 201 Created   {"id":"rcp_268", …, "corridorId":"DEMO-DE","accountMasked":"•••• 4931"}
+```
+
+Both are stored and masked identically, so the customer cannot see the difference. Reproduced in all six SEPA corridors: FR, DE, IE, IT, NL, ES.
+
+**Guard.** [tests/api/recipients.spec.ts:83](../tests/api/recipients.spec.ts#L83), one test per IBAN corridor. It runs as `knownDefect('TW-114', /an IBAN with wrong check digits must be refused/, …)` at line 88. The mistyped IBAN comes from `withWrongCheckDigits()`, and the checksum oracle ([src/utils/iban.ts](../src/utils/iban.ts)) is proven against published reference IBANs in [tests/unit/iban.spec.ts](../tests/unit/iban.spec.ts).
+
+**Business impact.** A one-character typo in an IBAN is accepted. The payout then fails at the receiving bank (a returned payment, fees and a support case), or reaches a different account that happens to exist. Validating the checksum at entry is a cheap, standard control that shifts this failure left to the moment the customer can still fix it.
+
+**Found by.** The suite's own test data: four of its six "valid" IBANs (FR, IE, IT, NL) had wrong check digits and were accepted, which is how the gap showed. They are now corrected and guarded by `tests/unit/iban.spec.ts`.
 
 ---
 

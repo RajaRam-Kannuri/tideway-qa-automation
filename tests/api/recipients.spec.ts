@@ -13,6 +13,7 @@ import {
   rail,
   recipients,
   startTransfer,
+  withWrongCheckDigits,
 } from '@tideway/testkit';
 
 // Risk: money is paid to a destination that cannot receive it, or to the wrong one; recipient data is exposed.
@@ -74,6 +75,26 @@ test.describe('every corridor and payout rail', () => {
         expect([res.status, problemOf(res).error, problemOf(res).field]).toEqual([422, ERROR.invalidField, bad.field]);
         expect(await customer.recipients.list(), 'a refused recipient is not stored').toEqual([]);
       });
+    }
+
+    if (r.fields.iban) {
+      // A one-digit typo in an IBAN is what its ISO 13616 check digits exist to catch before money is sent.
+
+      test(
+        `${r.key}: TW-114: an IBAN with wrong check digits is refused`,
+        { tag: ['@recipients', '@money', '@known-defect', DEFECTS.tag('TW-114')] },
+        async ({ customer }) => {
+          const res = await customer.recipients.createRaw(recipients.build({ iban: withWrongCheckDigits(r.fields.iban) }, { variant: r }));
+          await knownDefect('TW-114', /an IBAN with wrong check digits must be refused/, async () => {
+            expect([res.status, problemOf(res).error, problemOf(res).field], 'an IBAN with wrong check digits must be refused').toEqual([
+              422,
+              ERROR.invalidField,
+              'iban',
+            ]);
+            expect(await customer.recipients.list(), 'a refused recipient is not stored').toEqual([]);
+          });
+        },
+      );
     }
 
     test(`${r.key}: every required field is required`, { tag: ['@recipients'] }, async ({ customer }) => {
