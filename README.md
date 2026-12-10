@@ -116,7 +116,7 @@ Reports go under `reports/` (or `REPORTS_DIR`), Playwright's per-test output und
 ### Deciding on a release
 
 ```mermaid
-flowchart LR
+flowchart TB
     A([Run finishes]) --> U{Unexpected<br/>failure?}
     U -- yes --> X[🛑 Block]
     U -- no --> C{Contract violation<br/>on any response?}
